@@ -1,52 +1,66 @@
 name: Resolve maintenance dependencies (isolated branch)
 on:
-  push:
-    branches: [maintenance/npm-resolution-20261129]
+  pull_request:
+    branches: [main]
     paths: ['.github/workflows/resolve-maintenance-dependencies.yml']
 permissions:
   contents: read
 jobs:
   resolve:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'maintenance/npm-resolution-20261129'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Resolve stable security updates without lifecycle scripts
+      - name: Resolve compatible stable releases
         shell: bash
         run: |
           set -euo pipefail
-          npm outdated --json || test "$?" -eq 1
+          npm outdated --json > outdated.json || test "$?" -eq 1
+          cat outdated.json
           npm install --package-lock-only --ignore-scripts --save-exact zod@4.6.6
           npm update --package-lock-only --ignore-scripts
           npm audit fix --package-lock-only --ignore-scripts || test "$?" -eq 1
           npm audit --json > audit-after.json || test "$?" -eq 1
           git diff --stat -- package.json package-lock.json
           cat audit-after.json
-      - name: Publish only resolved manifests to isolated branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- package.json package-lock.json
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m 'chore(deps): resolve compatible updates and security patches'
-          git -c "http.extraheader=AUTHORIZATION: bearer $GH_TOKEN" push origin HEAD:refs/heads/maintenance/npm-resolution-20261129
       - uses: actions/upload-artifact@v7
-        if: always()
         with:
           name: dependency-resolution
           path: |
             package.json
             package-lock.json
             audit-after.json
+            outdated.json
           retention-days: 3
+  save:
+    needs: resolve
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'maintenance/npm-resolution-20261129'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/download-artifact@v7
+        with:
+          name: dependency-resolution
+          path: /tmp/resolved-manifests
+      - name: Commit manifests only (never main)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp /tmp/resolved-manifests/package.json /tmp/resolved-manifests/package-lock.json .
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- package.json package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'chore(deps): resolve compatible security updates'
+          git push origin HEAD:refs/heads/maintenance/npm-resolution-20261129
