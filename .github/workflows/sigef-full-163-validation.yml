@@ -2,6 +2,8 @@ name: SIGEF Full 163 Validation
 on:
   pull_request:
     paths:
+      - 'package.json'
+      - 'package-lock.json'
       - 'backend/application/run-monitoring.ts'
       - 'backend/application/run-financial-intelligence-monitoring.ts'
       - 'backend/application/recover-sigef-release-accounts.ts'
