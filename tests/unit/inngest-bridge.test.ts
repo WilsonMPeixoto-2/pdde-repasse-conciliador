@@ -28,6 +28,12 @@ describe('ponte Inngest opcional', () => {
     expect(bridge.enabled).toBe(true);
     expect(bridge.client).toBeTruthy();
     expect(bridge.client.createFunction).toBeTypeOf('function');
+    const fn = bridge.client.createFunction(
+      { id: 'maintenance-smoke', triggers: { event: 'maintenance/test' } },
+      async ({ event, step }: { event: { data: unknown }; step: { run: (id: string, handler: () => unknown) => Promise<unknown> } }) =>
+        step.run('return-event', () => event.data),
+    );
+    expect(fn).toBeTruthy();
   });
 
   test('recusa ativação sem identificador da aplicação', async () => {
