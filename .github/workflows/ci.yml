@@ -31,6 +31,9 @@ jobs:
       - name: Instalar dependências imutáveis
         run: npm ci
 
+      - name: Auditar vulnerabilidades das dependências
+        run: npm audit --audit-level=high
+
       - name: Executar testes
         run: |
           set -o pipefail
