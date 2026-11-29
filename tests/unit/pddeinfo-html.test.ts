@@ -289,6 +289,19 @@ describe('parsePddeInfoSchoolHtml', () => {
     });
   });
 
+  test('preserva conta identificada sem coluna Saldo e não infere valor zero', async () => {
+    const withoutBalance = html
+      .replace('<th>Saldo</th>', '')
+      .replace('<td>6.519,04</td>', '')
+      .replace('<td>23,29</td>', '');
+    const result = await parse(withoutBalance);
+    expect(result?.accounts).toEqual([
+      { programa: 'PDDE QUALIDADE', banco: '001', agencia: '0249', conta: '0000546402', saldo: '', ocorrencia: '' },
+      { programa: 'PDDE', banco: '001', agencia: '0249', conta: '00012345X', saldo: '', ocorrencia: '' },
+    ]);
+    expect(result?.finance).toEqual((await parse())?.finance);
+  });
+
   test('rejeita resposta cuja identidade não corresponde ao INEP solicitado', async () => {
     const wrongSchool = html.replaceAll('33069247', '33069093');
     await expect(parse(wrongSchool)).rejects.toThrow(/INEP.*diverge|identidade.*diverge/i);
