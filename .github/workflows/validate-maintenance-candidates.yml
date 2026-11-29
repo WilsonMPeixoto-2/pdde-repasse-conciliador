@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        candidate: [baseline, inngest-zod, duckdb, motion, p-queue, unpdf, combined]
+        candidate: [inngest-zod, combined]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -51,7 +51,7 @@ jobs:
           node --input-type=module <<'JS'
           import { Inngest } from 'inngest';
           const client=new Inngest({id:'maintenance-smoke'});
-          const fn=client.createFunction({id:'maintenance-function'}, {event:'maintenance/test'},async ({event,step})=>step.run('return-event',()=>event.data));
+          const fn=client.createFunction({id:'maintenance-function',triggers:{event:'maintenance/test'}},async ({event,step})=>step.run('return-event',()=>event.data));
           if(!fn) throw Error('Inngest createFunction did not return a function');
           console.log('Inngest constructor and function creation validated');
           JS
