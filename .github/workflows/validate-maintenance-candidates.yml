@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        candidate: [msw, pglite, vitest, combined]
+        candidate: [combined]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -38,6 +38,8 @@ jobs:
           }
           writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
           JS
+          # MSW 3 renamed the strict unhandled-request option, preserving error behavior.
+          sed -i "s/onUnhandledRequest: 'error'/onUnhandledFrame: 'error'/" tests/unit/pddeinfo-public-reports-msw.test.ts
           npm install --package-lock-only --ignore-scripts
           npm ci
           npm audit --audit-level=high
@@ -49,6 +51,7 @@ jobs:
           path: |
             package.json
             package-lock.json
+            tests/unit/pddeinfo-public-reports-msw.test.ts
           retention-days: 3
   save:
     needs: validate
@@ -68,9 +71,10 @@ jobs:
         run: |
           set -euo pipefail
           cp /tmp/candidate/package.json /tmp/candidate/package-lock.json .
+          cp /tmp/candidate/tests/unit/pddeinfo-public-reports-msw.test.ts tests/unit/pddeinfo-public-reports-msw.test.ts
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- package.json package-lock.json
+          git add -- package.json package-lock.json tests/unit/pddeinfo-public-reports-msw.test.ts
           if git diff --cached --quiet; then exit 0; fi
           git commit -m 'chore(deps-dev): adopt validated MSW, PGlite and Vitest group'
           git push origin HEAD:refs/heads/maintenance/npm-resolution-20261129
