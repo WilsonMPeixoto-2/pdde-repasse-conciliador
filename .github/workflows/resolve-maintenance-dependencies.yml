@@ -24,7 +24,33 @@ jobs:
           set -euo pipefail
           npm outdated --json > outdated.json || test "$?" -eq 1
           cat outdated.json
-          npm install --package-lock-only --ignore-scripts --save-exact zod@4.6.6
+          # Keep exact pins exact and upgrade only compatible stable releases.
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
+          const p = JSON.parse(readFileSync('package.json', 'utf8'));
+          for (const section of ['dependencies','devDependencies']) {
+            for (const [name, current] of Object.entries(p[section])) {
+              if (!/^\d+\.\d+\.\d+$/.test(current)) continue;
+              const latest = JSON.parse(execFileSync('npm', ['view', name, 'dist-tags.latest', '--json'], {encoding:'utf8'}));
+              if (typeof latest !== 'string' || !/^\d+\.\d+\.\d+$/.test(latest)) continue;
+              const a=current.split('.').map(Number), b=latest.split('.').map(Number);
+              if (a[0] !== b[0] || (a[0]===0 && a[1]!==b[1])) continue;
+              if (b[1]>a[1] || (b[1]===a[1] && b[2]>a[2])) {
+                p[section][name]=latest;
+                console.log(name, current, '->', latest);
+              }
+            }
+          }
+          // Crawlee was replaced by direct Playwright: verify all executable tracked
+          // references before deleting the unused package.
+          const refs=execFileSync('git',['grep','-in','crawlee','--','backend','src','shared','scripts','tests','api','.github/workflows'],{encoding:'utf8'}).split('\n').filter(Boolean);
+          console.log('Crawlee references:',refs);
+          const executable=refs.filter(line=>!/(?:\/\/.*crawlee|Crawlee\/Playwright não recuperou|PlaywrightCrawler aqui fazia|RequestQueue)/i.test(line));
+          if(executable.length===0) {delete p.dependencies.crawlee; console.log('Removed unused Crawlee');}
+          writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
+          JS
+          npm install --package-lock-only --ignore-scripts
           npm update --package-lock-only --ignore-scripts
           npm audit fix --package-lock-only --ignore-scripts || test "$?" -eq 1
           npm audit --json > audit-after.json || test "$?" -eq 1
