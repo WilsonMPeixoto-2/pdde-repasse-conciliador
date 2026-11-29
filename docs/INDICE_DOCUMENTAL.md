@@ -70,6 +70,7 @@ O schedule Full 163 existe com kill-switch `PDDE_FULL_163_SCHEDULE_ENABLED` e o 
 - `PRODUCTION_CHECKPOINT_2026-09-04.md` e anteriores;
 - `BASELINE_*.md`;
 - `docs/audits/`;
+- [Auditoria de dependências — 29/11/2026](audits/AUDITORIA_DEPENDENCIAS_2026-11-29.md);
 - `docs/superpowers/specs/` e `docs/superpowers/plans/` concluídos;
 - `docs/history/`.
 
