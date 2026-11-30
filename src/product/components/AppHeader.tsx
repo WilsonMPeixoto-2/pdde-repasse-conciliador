@@ -18,7 +18,7 @@ export function AppHeader() {
   return (
     <header className="app-header">
       <div className="app-header__inner app-header__inner--data-tabs">
-        <NavLink className="brand" to="/" aria-label="Inteligência Financeira PDDE, início">
+        <NavLink className="brand" to="/">
           <span className="brand__eyebrow">4ª Coordenadoria Regional de Educação</span>
           <span className="brand__name brand__name--desktop">Inteligência Financeira PDDE</span>
           <span className="brand__name brand__name--mobile">Inteligência PDDE</span>

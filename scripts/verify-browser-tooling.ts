@@ -30,7 +30,7 @@ async function main(): Promise<void> {
       timeoutMs: 30_000,
     });
     if (!collected.html.includes('pdde-browser-verification')) {
-      throw new Error('Crawlee/Playwright não recuperou o marcador esperado da página local.');
+      throw new Error('Playwright não recuperou o marcador esperado da página local.');
     }
 
     const pdf = await renderHtmlPdf({

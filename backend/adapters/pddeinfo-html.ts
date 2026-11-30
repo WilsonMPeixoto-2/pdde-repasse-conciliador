@@ -276,7 +276,9 @@ function parseAccounts($: CheerioAPI): PddeInfoRawAccount[] {
   const bankIndex = column(headers, (header) => header === 'BANCO', 'Banco');
   const agencyIndex = column(headers, (header) => header === 'AGENCIA', 'Agência');
   const accountIndex = column(headers, (header) => header === 'CONTA', 'Conta');
-  const balanceIndex = column(headers, (header) => header === 'SALDO', 'Saldo');
+  // O portal pode publicar a identidade bancária sem uma posição de saldo.
+  // Ausência da coluna permanece desconhecida; não inferir zero nem outra coluna.
+  const balanceIndex = headers.findIndex((header) => header === 'SALDO');
   const occurrenceIndex = headers.findIndex((header) => header === 'OCORRENCIA');
 
   const accounts: PddeInfoRawAccount[] = [];
@@ -289,7 +291,7 @@ function parseAccounts($: CheerioAPI): PddeInfoRawAccount[] {
       banco: cells[bankIndex] ?? '',
       agencia: cells[agencyIndex] ?? '',
       conta: cells[accountIndex] ?? '',
-      saldo: cells[balanceIndex] ?? '',
+      saldo: balanceIndex >= 0 ? cells[balanceIndex] ?? '' : '',
       ocorrencia: occurrenceIndex >= 0 ? cells[occurrenceIndex] ?? '' : '',
     });
   }
