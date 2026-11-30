@@ -1,0 +1,29 @@
+name: Piloto tabela diária de repasses
+on:
+  pull_request:
+    paths:
+      - 'scripts/probe-antonieta-daily-transfers.ts'
+      - '.github/workflows/antonieta-daily-probe.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/probe-antonieta-daily-transfers.ts
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: antonieta-daily-probe
+          path: artifacts/antonieta-daily/
+          if-no-files-found: warn
+          retention-days: 7
