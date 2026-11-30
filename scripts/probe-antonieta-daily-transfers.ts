@@ -34,12 +34,13 @@ async function checkAccess(p: Page) {
   const text = await p.locator('body').innerText({ timeout: 5000 });
   if (restricted || classifySourceResponse(200, 'text/html', text.slice(0, 10000)) === 'ACCESS_RESTRICTED') throw new Error('ACCESS_RESTRICTED');
 }
-async function choose(label: string, names: RegExp[]) {
+async function choose(label: string, names: RegExp[], filter?: string) {
   await checkAccess(page);
   const input = page.getByPlaceholder(label, { exact: true });
   await input.waitFor({ state: 'visible' });
   await input.click({ timeout: 8000 });
-  await page.waitForTimeout(800);
+  if (filter && await input.isEditable()) await input.fill(filter);
+  await page.waitForTimeout(1200);
   const candidates = await page.locator('[role=option], [role=listbox] label, [data-testid*=option], .br-item, .br-radio label').allTextContents();
   report.options[label] = [...new Set(candidates.map(s => s.trim()).filter(Boolean))].slice(0, 40);
   for (const name of names) {
@@ -61,11 +62,11 @@ try {
   const close = page.getByRole('button', { name: 'Fechar notificação' });
   if (await close.isVisible()) await close.click();
   report.stage = 'state';
-  await choose('Selecione uma unidade federativa', [/^Rio de Janeiro$/i, /^RJ$/i, /^RJ - Rio de Janeiro$/i, /^Rio de Janeiro \(RJ\)$/i]);
+  await choose('Selecione uma unidade federativa', [/^Rio de Janeiro$/i, /^RJ$/i, /^RJ - Rio de Janeiro$/i, /^Rio de Janeiro \(RJ\)$/i], 'Rio de Janeiro');
   report.stage = 'municipality';
-  await choose('Selecione um município', [/^Rio de Janeiro$/i, /^RIO DE JANEIRO$/]);
+  await choose('Selecione um município', [/^Rio de Janeiro$/i, /^RIO DE JANEIRO$/, /^3304557 - Rio de Janeiro$/i], 'Rio de Janeiro');
   report.stage = 'program';
-  await choose('Selecione um programa', [/^PDDE$/i, /^Programa Dinheiro Direto na Escola$/i, /^Programa Dinheiro Direto na Escola \(PDDE\)$/i, /^PDDE - Programa Dinheiro Direto na Escola$/i]);
+  await choose('Selecione um programa', [/^PDDE$/i, /^Programa Dinheiro Direto na Escola$/i, /^Programa Dinheiro Direto na Escola \(PDDE\)$/i, /^PDDE - Programa Dinheiro Direto na Escola$/i], 'PDDE');
   report.stage = 'period';
   await choose('Selecione um período de data', [/^Últimos 30 dias$/i, /^Último mês$/i, /^Novembro de 2026$/i, /^Novembro\/2026$/i, /^11\/2026$/]);
   report.stage = 'search';
