@@ -1,0 +1,59 @@
+name: Sondas independentes de fontes oficiais
+on:
+  pull_request:
+    paths:
+      - 'backend/adapters/official-source-probe.ts'
+      - 'scripts/probe-official-source-catalog.ts'
+      - '.github/workflows/official-source-probes.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  public-sources:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx vitest run tests/unit/official-source-probe.test.ts
+      - name: Comparar catálogo público HTTP e navegador
+        run: node --import tsx scripts/probe-official-source-catalog.ts
+      - name: Preservar diagnóstico sem promover snapshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: official-source-probes
+          path: artifacts/official-source-probes/
+          if-no-files-found: warn
+          retention-days: 7
+  antonieta-products:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        product: [24, 59, 66, 70]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Comprovar exercício e cobertura dos produtos oficiais
+        run: node --import tsx scripts/probe-antonieta-data-product.ts ${{ matrix.product }} artifacts/antonieta-${{ matrix.product }}.json
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: antonieta-${{ matrix.product }}
+          path: artifacts/antonieta-${{ matrix.product }}.json
+          if-no-files-found: warn
+          retention-days: 7
