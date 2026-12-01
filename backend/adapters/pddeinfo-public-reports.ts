@@ -288,6 +288,13 @@ export function buildPddeInfoBulkAttendanceExcelUrl(
   return url.toString();
 }
 
+function isAttendanceHeader(values: string[]): boolean {
+  const normalized = values.map(canonicalReportHeader);
+  return normalized.includes('CODIGO ESCOLA')
+    && normalized.includes('DESTINACAO')
+    && normalized.some((value) => value.startsWith('DATA') && value.includes('PAGAMENTO'));
+}
+
 function excelCellText(cell: ExcelJS.Cell): string {
   return cleanText(cell.text ?? '');
 }
@@ -304,11 +311,7 @@ export function parsePddeInfoAttendanceHtmlExport(
     $(row).find('th,td').toArray().map((cell) => cleanText($(cell).text()))
   ));
   const headerIndex = rows.findIndex((values) => {
-    const normalized = values.map(canonicalReportHeader);
-    return normalized.includes('ANO')
-      && normalized.includes('CODIGO ESCOLA')
-      && normalized.includes('DESTINACAO')
-      && normalized.includes('DATA DA ORD DE PAGAMENTO');
+    return isAttendanceHeader(values);
   });
   if (headerIndex < 0) {
     throw new Error('Exportação HTML de atendimento PDDEInfo sem cabeçalho reconhecível.');
@@ -333,29 +336,34 @@ export async function parsePddeInfoAttendanceWorkbook(
   await workbook.xlsx.load(
     Buffer.from(bytes) as unknown as Parameters<typeof workbook.xlsx.load>[0],
   );
-  const worksheet = workbook.worksheets[0];
-  if (!worksheet) throw new Error('Excel de atendimento PDDEInfo sem planilha.');
+  if (workbook.worksheets.length === 0) throw new Error('Excel de atendimento PDDEInfo sem planilha.');
 
+  let worksheet: ExcelJS.Worksheet | undefined;
   let headerRow = 0;
   let headers: string[] = [];
-  worksheet.eachRow((row, rowNumber) => {
-    if (headerRow > 0) return;
-    const values = row.values instanceof Array
-      ? row.values.slice(1).map((_value, index) => excelCellText(row.getCell(index + 1)))
-      : [];
-    const normalized = values.map((value) => canonicalReportHeader(value));
-    if (
-      normalized.includes('ANO')
-      && normalized.includes('CODIGO ESCOLA')
-      && normalized.includes('DESTINACAO')
-      && normalized.includes('DATA DA ORD DE PAGAMENTO')
-    ) {
-      headerRow = rowNumber;
-      headers = values;
-    }
-  });
-  if (headerRow === 0) {
-    throw new Error('Excel de atendimento PDDEInfo sem cabeçalho tabular reconhecível.');
+  const seenRows: string[] = [];
+  for (const candidate of workbook.worksheets) {
+    candidate.eachRow((row, rowNumber) => {
+      if (headerRow > 0) return;
+      const values = Array.from(
+        { length: Math.max(row.cellCount, row.actualCellCount) },
+        (_value, index) => excelCellText(row.getCell(index + 1)),
+      );
+      if (seenRows.length < 5 && values.some((value) => value !== '')) {
+        seenRows.push(`${candidate.name}#${rowNumber}: ${values.filter(Boolean).slice(0, 8).join(' | ')}`);
+      }
+      if (isAttendanceHeader(values)) {
+        worksheet = candidate;
+        headerRow = rowNumber;
+        headers = values;
+      }
+    });
+    if (headerRow > 0) break;
+  }
+  if (!worksheet || headerRow === 0) {
+    throw new Error(
+      `Excel de atendimento PDDEInfo sem cabeçalho tabular reconhecível (planilhas: ${workbook.worksheets.length}; amostra: ${seenRows.join(' ; ').slice(0, 600) || 'vazia'}).`,
+    );
   }
 
   const rows: Array<Record<string, string>> = [];
