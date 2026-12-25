@@ -1,7 +1,7 @@
-import { load, type CheerioAPI } from 'cheerio';
+import { loadHtml, type HtmlQuery } from './html-query';
 import { canonicalText } from '../core/normalization';
 
-export const PDDEINFO_HTML_PARSER_VERSION = '0.4.0';
+export const PDDEINFO_HTML_PARSER_VERSION = '0.4.1';
 
 export interface PddeInfoExpectedSchool {
   inep: string;
@@ -70,19 +70,19 @@ function clean(value: string | null | undefined): string {
   return (value ?? '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function rowCells($: CheerioAPI, row: Parameters<CheerioAPI>[0]): string[] {
+function rowCells($: HtmlQuery, row: Parameters<HtmlQuery>[0]): string[] {
   return $(row).find('th,td').toArray().map((cell) => clean($(cell).text()));
 }
 
-function tableHeaders($: CheerioAPI, table: Parameters<CheerioAPI>[0]): string[] {
+function tableHeaders($: HtmlQuery, table: Parameters<HtmlQuery>[0]): string[] {
   const firstRow = $(table).find('tr').first();
   return rowCells($, firstRow).map(canonicalText);
 }
 
 function findTable(
-  $: CheerioAPI,
+  $: HtmlQuery,
   predicate: (headers: string[], tableText: string) => boolean,
-): Parameters<CheerioAPI>[0] | null {
+): Parameters<HtmlQuery>[0] | null {
   for (const table of $('table').toArray()) {
     const headers = tableHeaders($, table);
     const text = canonicalText($(table).text());
@@ -92,8 +92,8 @@ function findTable(
 }
 
 function labelValue(
-  $: CheerioAPI,
-  table: Parameters<CheerioAPI>[0],
+  $: HtmlQuery,
+  table: Parameters<HtmlQuery>[0],
   wantedLabel: string,
 ): string | null {
   const wanted = canonicalText(wantedLabel);
@@ -107,8 +107,8 @@ function labelValue(
 }
 
 function requiredLabelValue(
-  $: CheerioAPI,
-  table: Parameters<CheerioAPI>[0],
+  $: HtmlQuery,
+  table: Parameters<HtmlQuery>[0],
   label: string,
   context: string,
 ): string {
@@ -118,9 +118,9 @@ function requiredLabelValue(
 }
 
 function findSubcard(
-  $: CheerioAPI,
+  $: HtmlQuery,
   wantedTitle: string,
-): Parameters<CheerioAPI>[0] | null {
+): Parameters<HtmlQuery>[0] | null {
   const wanted = canonicalText(wantedTitle);
   for (const card of $('.govbr-subcard').toArray()) {
     const title = clean($(card).find('.govbr-subcard-title').first().text());
@@ -130,8 +130,8 @@ function findSubcard(
 }
 
 function gridValue(
-  $: CheerioAPI,
-  scope: Parameters<CheerioAPI>[0],
+  $: HtmlQuery,
+  scope: Parameters<HtmlQuery>[0],
   wantedLabel: string,
 ): string | null {
   const wanted = canonicalText(wantedLabel);
@@ -145,8 +145,8 @@ function gridValue(
 }
 
 function strongBlockValue(
-  $: CheerioAPI,
-  scope: Parameters<CheerioAPI>[0] | null,
+  $: HtmlQuery,
+  scope: Parameters<HtmlQuery>[0] | null,
   wantedLabel: string,
 ): string {
   if (!scope) return '';
@@ -162,7 +162,7 @@ function strongBlockValue(
 }
 
 function currentIdentity(
-  $: CheerioAPI,
+  $: HtmlQuery,
 ): { inep: string; denomination: string } | null {
   const card = findSubcard($, 'Dados da escola');
   if (!card) return null;
@@ -186,8 +186,8 @@ function column(headers: string[], matcher: (header: string) => boolean, label: 
 
 
 function optionalLabelValue(
-  $: CheerioAPI,
-  table: Parameters<CheerioAPI>[0] | null,
+  $: HtmlQuery,
+  table: Parameters<HtmlQuery>[0] | null,
   label: string,
 ): string {
   if (!table) return '';
@@ -202,7 +202,7 @@ function parseMandateDates(value: string): { start: string; end: string } {
   };
 }
 
-function parseInstitutionalStatus($: CheerioAPI): PddeInfoRawSchoolStatus {
+function parseInstitutionalStatus($: HtmlQuery): PddeInfoRawSchoolStatus {
   const uexStatusTable = findTable($, (_headers, text) => (
     text.includes('DADOS CADASTRAIS')
     && text.includes('MANDATO DO DIRIGENTE')
@@ -259,7 +259,7 @@ function parseInstitutionalStatus($: CheerioAPI): PddeInfoRawSchoolStatus {
   };
 }
 
-function parseAccounts($: CheerioAPI): PddeInfoRawAccount[] {
+function parseAccounts($: HtmlQuery): PddeInfoRawAccount[] {
   const table = findTable($, (headers) => (
     headers.some((header) => header.includes('PROGRAMA ACAO'))
     && headers.includes('BANCO')
@@ -298,7 +298,7 @@ function parseAccounts($: CheerioAPI): PddeInfoRawAccount[] {
   return accounts;
 }
 
-function parseFinance($: CheerioAPI): PddeInfoRawFinance[] {
+function parseFinance($: HtmlQuery): PddeInfoRawFinance[] {
   const finance: PddeInfoRawFinance[] = [];
 
   for (const table of $('table').toArray()) {
@@ -384,7 +384,7 @@ export function parsePddeInfoSchoolHtml(
   options: ParsePddeInfoSchoolHtmlOptions,
 ): PddeInfoRawSchool {
   if (!html.trim()) throw new Error('PDDEInfo: resposta HTML vazia.');
-  const $ = load(html);
+  const $ = loadHtml(html);
 
   const schoolTable = findTable($, (_headers, text) => (
     text.includes('COD ESCOLA') && text.includes('NOME ESCOLA')

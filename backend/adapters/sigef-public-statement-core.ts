@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { load, type CheerioAPI } from 'cheerio';
+import { loadHtml, type HtmlQuery } from './html-query';
 import {
   canonicalAccount,
   canonicalCnpj,
@@ -222,14 +222,14 @@ export async function fetchSigefPublicPage(
     : new Error('Falha desconhecida no SIGEF Extrato.');
 }
 
-function cells($: CheerioAPI, row: Parameters<CheerioAPI>[0]): string[] {
+function cells($: HtmlQuery, row: Parameters<HtmlQuery>[0]): string[] {
   return $(row)
     .children('th,td')
     .toArray()
     .map((cell) => $(cell).text().replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim());
 }
 
-function valueAfterLabel($: CheerioAPI, label: string): string {
+function valueAfterLabel($: HtmlQuery, label: string): string {
   const wanted = canonicalText(label);
   for (const row of $('tr').toArray()) {
     const rowCells = cells($, row);
@@ -389,7 +389,7 @@ export function parseSigefPublicPage(
   sourceUrl: string,
   expected: { cnpj: string; programCode: string; account: BankAccount },
 ): SigefPublicPage {
-  const $ = load(html);
+  const $ = loadHtml(html);
   const pageText = canonicalText($.root().text());
   if (/\bCAPTCHA\b/.test(pageText)) {
     throw new Error('SIGEF Extrato solicitou CAPTCHA; coleta interrompida.');

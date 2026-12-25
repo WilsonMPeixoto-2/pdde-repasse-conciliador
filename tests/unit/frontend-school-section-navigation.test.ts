@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { load } from 'cheerio';
+import { loadHtml } from '../../backend/adapters/html-query';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
@@ -40,21 +40,21 @@ describe('navegação local do prontuário', () => {
   });
 
   test('considera o resumo como seção atual quando a URL não possui fragmento', () => {
-    const $ = load(render(true, true));
+    const $ = loadHtml(render(true, true));
 
     expect($('a[href="#resumo"]').attr('aria-current')).toBe('location');
     expect($('a[aria-current="location"]')).toHaveLength(1);
   });
 
   test('marca como atual a seção indicada pelo fragmento da URL', () => {
-    const $ = load(render(true, true, '/unidades/33069093#movimentacoes'));
+    const $ = loadHtml(render(true, true, '/unidades/33069093#movimentacoes'));
 
     expect($('a[href="#movimentacoes"]').attr('aria-current')).toBe('location');
     expect($('a[href="#resumo"]').attr('aria-current')).toBeUndefined();
   });
 
   test('oferece controles acessíveis associados à faixa rolável', () => {
-    const $ = load(render(true, true));
+    const $ = loadHtml(render(true, true));
     const navId = $('nav[aria-label="Seções do prontuário financeiro"]').attr('id');
     const previous = $('button[aria-label="Ver seções anteriores"]');
     const next = $('button[aria-label="Ver próximas seções"]');

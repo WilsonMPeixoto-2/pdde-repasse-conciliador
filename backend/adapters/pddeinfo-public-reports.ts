@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { load } from 'cheerio';
+import { loadHtml } from './html-query';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import {
@@ -197,7 +197,7 @@ function cleanText(value: string): string {
 }
 
 function sourceErrorMessage(html: string): string | null {
-  const text = cleanText(load(html).text());
+  const text = cleanText(loadHtml(html).text());
   const markers = ['SQLSTATE[', 'ORA-', 'OCIStmtExecute', 'General error:'];
   if (!markers.some((marker) => text.includes(marker))) return null;
   const match = text.match(/(?:SQLSTATE\[[^\]]+\][^<]{0,240}|ORA-\d{5}[^<]{0,240})/i);
@@ -208,7 +208,7 @@ function parseGovbrReportCards(
   html: string,
   kind: PddeInfoPublicReportKind,
 ): ParsedPddeInfoPublicReport {
-  const $ = load(html);
+  const $ = loadHtml(html);
   const rows: Array<Record<string, string>> = [];
   $('.govbr-report-card').each((_index, card) => {
     const record: Record<string, string> = {};
@@ -299,7 +299,7 @@ export function parsePddeInfoAttendanceHtmlExport(
   if (error) {
     throw new PddeInfoPublicReportSourceError(`Exportação de atendimento PDDEInfo retornou erro da fonte: ${error}`);
   }
-  const $ = load(html);
+  const $ = loadHtml(html);
   const rows = $('tr').toArray().map((row) => (
     $(row).find('th,td').toArray().map((cell) => cleanText($(cell).text()))
   ));
@@ -399,7 +399,7 @@ export function parsePddeInfoPublicReport(
     throw new PddeInfoPublicReportSourceError(`Relatório público do FNDE retornou erro da fonte: ${error}`);
   }
 
-  const $ = load(html);
+  const $ = loadHtml(html);
   let headers: string[] = [];
   const rows: Array<Record<string, string>> = [];
   $('table').each((_tableIndex, table) => {
@@ -423,7 +423,7 @@ export function parsePddeInfoPublicReport(
   if (rows.length === 0) {
     const cards = parseGovbrReportCards(html, kind);
     if (cards.rows.length > 0) return cards;
-    if (load(html)('.govbr-report-card').length > 0) {
+    if (loadHtml(html)('.govbr-report-card').length > 0) {
       throw new PddeInfoPublicReportSourceError(
         'Relatório público do FNDE contém cards, mas o layout não pôde ser interpretado.',
       );
@@ -480,7 +480,7 @@ export async function discoverPddeInfoBalanceMonths(
   if (error) {
     throw new PddeInfoPublicReportSourceError(`Formulário público do FNDE retornou erro da fonte: ${error}`);
   }
-  const $ = load(html);
+  const $ = loadHtml(html);
   const months = new Set<string>();
   $('select[name="mes"] option').each((_index, option) => {
     const value = cleanText($(option).attr('value') ?? $(option).text());

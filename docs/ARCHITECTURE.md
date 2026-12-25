@@ -54,6 +54,14 @@ Lista-mestre · 163 UEs · exercício 2026
 
 Quando HTTP direto não basta para uma fonte pública, existe fallback de navegador controlado. O workflow integral instala Chromium explicitamente.
 
+### 2.1. Leitura inerte do HTML das fontes (25/12/2026)
+
+A camada `backend/adapters/html-query.ts` usa parse5 e seu adaptador htmlparser2 para manter a árvore HTML5, css-select para seleção e domhandler/domutils para navegação e texto. As versões compatíveis estão fixadas no manifesto e no lockfile. Ela é estritamente de leitura: não executa scripts, busca recursos externos ou altera documentos.
+
+Os seletores e transformações financeiras dos sete adaptadores PDDEInfo/SIGEF permanecem os mesmos. A mudança elimina Cheerio/cheerio-select da cadeia vulnerável (css-what anterior a 8.1.0 e domutils até 4.0.2), sem downgrade ou overrides de interfaces incompatíveis. O contrato de leitura conserva HTML corrigido pelo parser, entidades, ordem, espaços, duplicidades, ausência e zero. O identificador técnico do parser PDDEInfo muda para 0.4.1 para distinguir a implementação nas novas evidências; valores, regras e estruturas financeiras não mudam.
+
+Referências upstream: [Cheerio releases](https://github.com/cheeriojs/cheerio/releases), [css-select 7.0.0](https://github.com/fb55/css-select/releases/tag/v7.0.0), [css-what advisory](https://github.com/advisories/GHSA-4x64-245j-54h4) e [domutils advisory](https://github.com/advisories/GHSA-42h4-gpjh-8xhf). Nenhuma evidência histórica é reprocessada ou substituída por esta manutenção.
+
 ## 3. Orquestração financeira
 
 `backend/application/run-financial-intelligence-monitoring.ts` coordena a inteligência financeira e distingue falhas bloqueantes de falhas suplementares.
