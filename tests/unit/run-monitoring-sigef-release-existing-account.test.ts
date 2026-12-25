@@ -124,3 +124,60 @@ describe('escalonamento para SIGEF Liberações com conta já conhecida', () => 
     });
   });
 });
+
+describe('Qualidade: P1 nominal do PDDEInfo e parcela 1 do SIGEF', () => {
+  const actions = [
+    ['Educação Conectada', 'EDUCACAO_CONECTADA'],
+    ['Escola e Comunidade', 'ESCOLA_E_COMUNIDADE'],
+  ] as const;
+  async function runQuality(action: string, actionCode: string, overrides: Record<string, unknown>[] = [{}], known = true, competing = false) {
+    const qualityAccount = {...knownAccount};
+    const raw = {...rawSchoolWithAccount,
+      accounts: known ? [{...rawSchoolWithAccount.accounts[0],programa:'PDDE QUALIDADE'}] : [],
+      finance: [{...rawSchoolWithAccount.finance[0],destinacao:'PDDE QUALIDADE / '+action+' 2026 - P1',data:''}, ...(competing ? [{...rawSchoolWithAccount.finance[0],destinacao:'PDDE QUALIDADE / '+action+' 2026',data:''}] : [])],
+    };
+    const releases = overrides.map(override=>({...release,programCode:'0B',programName:'PDDE Qualidade',actionCode,installmentCode:'1',destinationAccount:qualityAccount,...override}));
+    const collectSigefAccount = vi.fn(async () => ({status:'COMPLETE' as const,pagesFetched:1,declaredTotal:0,movements:[],coverageThrough:'2026-08-18'}));
+    const result = await runFinancialIntelligenceMonitoring({
+      schools:[school],workspacePath:await workspace(),fiscalYear:2026,runId:'quality-p1',
+      collectPddeInfoSchool:vi.fn(async()=>({school:raw,queriedAt:'2026-08-18T13:00:00-03:00',rawBytes:Buffer.from('<html>pddeinfo</html>')})),
+      collectSigefAccount,
+      collectSigefReleases:vi.fn(async()=>({query:{fiscalYear:2026,programCode:'0B'},entity:{cnpj,name:'CEC ESCOLA A',state:'RJ',city:'RIO DE JANEIRO'},releases,source:{source:'SIGEF_LIBERACOES',status:'available',queriedAt:'2026-08-18T13:00:00-03:00',coverageThrough:'2026-08-18'},statistics:{releaseRows:releases.length,tables:1},rawBytes:Buffer.from('<html>liberacoes</html>'),sourceUrl:release.sourceReference.url,route:'modern'})),
+      collectPddeInfoPublicPortfolio:vi.fn(async()=>({attendance:[],accounting:[],balances:[],artifacts:[],failures:[],balanceReferenceMonth:null,coverageThrough:null})),
+      now:()=> '2026-08-18T13:01:00-03:00',
+    } as never) as any;
+    return result;
+  }
+  test.each(actions)('confirma uma ordem única da ação %s sem rebatizar a parcela ou confundir crédito',async (action,code)=>{
+    const result=await runQuality(action,code);
+    expect(result.raw.accountRecoveries[0]).toMatchObject({status:'CONFIRMED',installment:'P1',paymentDate:'2026-08-05',orderBank:'900001'});
+    expect(result.raw.releaseQueries[0].releases[0].installmentCode).toBe('1');
+    expect(result.raw.schools[0].repasses[0]).toMatchObject({installment:'P1',dataOrdem:null});
+    expect(result.operational.repasses[0].bankCreditStatus).toBe('CONSULTA_INCONCLUSIVA');
+  });
+  test.each([
+    {installmentCode:'2'},{installmentCode:'P2'},{installmentCode:null},{schoolCnpj:'00378257000181'},{fiscalYear:2025},
+    {programCode:'02'},{actionCode:'ESCOLA_E_COMUNIDADE'},{amountCents:506_501},
+    {destinationAccount:{...knownAccount,number:'999'}},{orderBank:''},
+  ])('não promove evidência conflitante ou incompleta: %j',async override=>{
+    const result=await runQuality(...actions[0],[override]);
+    expect(result.raw.accountRecoveries[0]).toMatchObject({status:'NOT_FOUND',paymentDate:null,orderBank:null});
+  });
+  test('não promove equivalência de parcela sem conta previamente comprovada',async()=>{
+    const result=await runQuality(...actions[0],[{}],false);
+    expect(result.raw.accountRecoveries[0]).toMatchObject({status:'NOT_FOUND',paymentDate:null,orderBank:null});
+  });
+  test('não reutiliza a mesma ordem para rótulos P1 e sem parcela concorrentes',async()=>{
+    const result=await runQuality(...actions[0],[{}],true,true);
+    expect(result.raw.accountRecoveries).toHaveLength(2);
+    expect(result.raw.accountRecoveries.map((r:any)=>r.status)).toEqual(['AMBIGUOUS','AMBIGUOUS']);
+    expect(result.raw.accountRecoveries.every((r:any)=>r.paymentDate===null&&r.orderBank===null)).toBe(true);
+  });
+  test('recusa fonte simulada com data SIGEF inválida em vez de promovê-la',async()=>{
+    await expect(runQuality(...actions[0],[{paymentDate:''}])).rejects.toThrow();
+  });  test('preserva ambas as ordens se são compatíveis, sem selecionar uma arbitrariamente',async()=>{
+    const result=await runQuality(...actions[0],[{},{id:'outra-ob',orderBank:'900002'}]);
+    expect(result.raw.accountRecoveries[0]).toMatchObject({status:'AMBIGUOUS',paymentDate:null,orderBank:null});
+    expect(result.raw.accountRecoveries[0].candidates).toHaveLength(2);
+  });
+});
