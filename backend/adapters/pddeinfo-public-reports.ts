@@ -520,6 +520,7 @@ export async function fetchPddeInfoBulkAttendanceReport(
   }
   const contentType = response.headers.get('content-type');
   const parsed = await parsePddeInfoAttendanceExport(rawBytes, contentType);
+  options.signal?.throwIfAborted();
   return {
     ...parsed,
     via: 'HTTP',
@@ -567,7 +568,8 @@ export async function fetchPddeInfoPublicReport(
         );
       }
       const contentType = response.headers.get('content-type');
-  const parsed = await parsePddeInfoAttendanceExport(rawBytes, contentType);
+      const parsed = await parsePddeInfoAttendanceExport(rawBytes, contentType);
+      options.signal?.throwIfAborted();
       return {
         ...parsed,
         via: 'HTTP',
@@ -641,10 +643,12 @@ export async function fetchPddeInfoPublicReport(
     strategies.push({
       kind: 'BROWSER_ASSISTED',
       run: async () => {
+        options.signal?.throwIfAborted();
         const { collectWithAssistedBrowser } = await import('./browser-assisted-source');
         const result = await collectWithAssistedBrowser({
           url: sourceUrl,
           interactive: options.interactiveBrowser ?? false,
+          ...(options.signal ? { signal: options.signal } : {}),
           ...(options.onIntervention ? { onIntervention: options.onIntervention } : {}),
         });
         const rawBytes = Buffer.from(result.html, 'utf8');
@@ -660,6 +664,7 @@ export async function fetchPddeInfoPublicReport(
   }
 
   const acquired = await acquireWithFallback(strategies);
+  options.signal?.throwIfAborted();
   const parsed = parsePddeInfoPublicReport(acquired.value.html, filter.kind);
   return {
     ...parsed,

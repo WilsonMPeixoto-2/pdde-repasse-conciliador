@@ -40,6 +40,7 @@ export interface AssistedBrowserCollectionOptions {
   maxHumanAttempts?: number;
   timeoutMs?: number;
   readySelector?: string;
+  signal?: AbortSignal;
   now?: () => string;
 }
 
@@ -147,6 +148,7 @@ async function snapshotPage(
 export async function collectWithAssistedBrowser(
   options: AssistedBrowserCollectionOptions,
 ): Promise<AssistedBrowserCollectionResult> {
+  options.signal?.throwIfAborted();
   const parsedUrl = new URL(options.url).toString();
   const selectors = options.challengeSelectors ?? DEFAULT_SELECTORS;
   const timeoutMs = options.timeoutMs ?? 60_000;
@@ -161,22 +163,38 @@ export async function collectWithAssistedBrowser(
   // requestsTotal=0. Playwright direto mantém cada coleta isolada.
   const browser = await chromium.launch({
     headless: options.interactive !== true,
+  }).catch((cause) => {
+    options.signal?.throwIfAborted();
+    throw cause;
   });
+  // Fechar o navegador interrompe navegação, seleção e leitura em curso.
+  // Se o sinal abortar durante launch, a checagem abaixo fecha-o antes de
+  // iniciar qualquer navegação. A promessa de close é aguardada uma vez.
+  let closing: Promise<void> | undefined;
+  const close = () => closing ??= browser.close();
+  const onAbort = () => { void close().catch(() => undefined); };
+  options.signal?.addEventListener('abort', onAbort, { once: true });
   try {
+    options.signal?.throwIfAborted();
     const context = await browser.newContext();
+    options.signal?.throwIfAborted();
     const page = await context.newPage();
+    options.signal?.throwIfAborted();
     await page.goto(parsedUrl, {
       waitUntil: 'domcontentloaded',
       timeout: timeoutMs,
     });
 
+    options.signal?.throwIfAborted();
     const initialSnapshot = await snapshotPage(page, selectors);
+    options.signal?.throwIfAborted();
     const resolution = await resolveInteractiveChallenge({
       initialSnapshot,
       ...(options.onIntervention ? { onIntervention: options.onIntervention } : {}),
       refreshSnapshot: async () => snapshotPage(page, selectors),
       maxHumanAttempts: options.maxHumanAttempts,
     });
+    options.signal?.throwIfAborted();
     if (!resolution.resolved) {
       throw new HumanInterventionRequiredError(
         `O desafio permaneceu ativo após ${resolution.interventions} intervenção(ões) humana(s).`,
@@ -190,14 +208,25 @@ export async function collectWithAssistedBrowser(
       });
     }
 
+    options.signal?.throwIfAborted();
+    const html = await page.content();
+    options.signal?.throwIfAborted();
     return {
-      html: await page.content(),
+      html,
       sourceUrl: page.url(),
       queriedAt: now(),
       humanInterventionUsed: resolution.interventions > 0,
       interventions: resolution.interventions,
     };
+  } catch (cause) {
+    options.signal?.throwIfAborted();
+    throw cause;
   } finally {
-    await browser.close();
+    options.signal?.removeEventListener('abort', onAbort);
+    try { await close(); } catch (cause) {
+      options.signal?.throwIfAborted();
+      throw cause;
+    }
+    options.signal?.throwIfAborted();
   }
 }

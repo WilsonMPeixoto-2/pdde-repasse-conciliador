@@ -133,6 +133,7 @@ jobs:
           path: |
             artifacts/full-163-session/
             artifacts/source-probes/
+            .tmp/monitor-all-163/monitoring.json
             .tmp/monitor-all-163/financial-intelligence.json
             .tmp/monitor-all-163/human-financial.json
             .tmp/monitor-all-163/pddeinfo/**/*.html
