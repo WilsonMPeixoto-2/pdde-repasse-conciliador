@@ -226,3 +226,23 @@ describe('normalizePddeInfoSchools', () => {
     await expect(normalize([inconsistentFinance])).rejects.toThrow(/pagoTotal/i);
   });
 });
+
+describe('destinação nominal atual de Qualidade', () => {
+  test('preserva somente o sufixo P1 observado, sem confundi-lo com ausência de parcela', async () => {
+    const base = school.finance[2];
+    const second = {...base, destinacao: 'PDDE QUALIDADE / Escola e Comunidade 2026 - P1'};
+    const first = {...base, destinacao: 'PDDE QUALIDADE / Educação Conectada 2026 - P1'};
+    const result = await normalize([{...school, finance: [base,first,second]}]);
+    const payments = result?.payments as any[];
+    expect(payments.map(p => [p.actionCode,p.installmentCode,p.installmentLabel])).toEqual([
+      ['EDUCACAO_CONECTADA',null,null],
+      ['EDUCACAO_CONECTADA','P1','P1'],
+      ['ESCOLA_E_COMUNIDADE','P1','P1'],
+    ]);
+    expect(new Set(payments.map(p => p.id)).size).toBe(3);
+    expect(payments.every(p => p.paymentDate === undefined)).toBe(true);
+  });
+  test.each(['PDDE QUALIDADE / Educação Conectada 2026 - P9','PROGRAMA NOVO / Educação Conectada 2026 - P1'])('continua a recusar valor em destinação não comprovada: %s', async destinacao => {
+    await expect(normalize([{...school, finance: [{...school.finance[2],destinacao}]}])).rejects.toThrow(/destinação financeira não mapeada/);
+  });
+});

@@ -158,16 +158,18 @@ function mapDestination(rawDestination: string): DestinationMapping | null {
       actionName: 'PDDE Básico — Primeira Infância', installmentCode: 'P2', installmentLabel: 'P2',
     };
   }
-  if (destination === 'PDDE QUALIDADE EDUCACAO CONECTADA 2026') {
+  if (destination === 'PDDE QUALIDADE EDUCACAO CONECTADA 2026' || destination === 'PDDE QUALIDADE EDUCACAO CONECTADA 2026 P1') {
+    const explicitP1 = destination.endsWith(' P1');
     return {
       programCode: '0B', programName: 'PDDE Qualidade', actionCode: 'EDUCACAO_CONECTADA',
-      actionName: 'Educação Conectada', installmentCode: null, installmentLabel: null,
+      actionName: 'Educação Conectada', installmentCode: explicitP1 ? 'P1' : null, installmentLabel: explicitP1 ? 'P1' : null,
     };
   }
-  if (destination === 'PDDE QUALIDADE ESCOLA E COMUNIDADE 2026') {
+  if (destination === 'PDDE QUALIDADE ESCOLA E COMUNIDADE 2026' || destination === 'PDDE QUALIDADE ESCOLA E COMUNIDADE 2026 P1') {
+    const explicitP1 = destination.endsWith(' P1');
     return {
       programCode: '0B', programName: 'PDDE Qualidade', actionCode: 'ESCOLA_E_COMUNIDADE',
-      actionName: 'Escola e Comunidade', installmentCode: null, installmentLabel: null,
+      actionName: 'Escola e Comunidade', installmentCode: explicitP1 ? 'P1' : null, installmentLabel: explicitP1 ? 'P1' : null,
     };
   }
   if (destination === 'PDDE QUALIDADE ESCOLA DAS ADOLESCENCIAS 2026') {

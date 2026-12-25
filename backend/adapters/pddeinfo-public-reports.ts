@@ -239,6 +239,22 @@ function canonicalReportHeader(value: string): string {
     .trim();
 }
 
+// A exportação atual conserva a estrutura tabular, mas mudou a semântica
+// temporal: Data de Liberação é uma coluna distinta, não um alias da ordem.
+function isAttendanceHeader(values: string[]): boolean {
+  const normalized = values.map(canonicalReportHeader);
+  if (!['ANO', 'CODIGO ESCOLA', 'DESTINACAO'].every((field) => normalized.includes(field))) {
+    return false;
+  }
+  if (normalized.includes('DATA DA ORD DE PAGAMENTO')) return true;
+
+  return [
+    'NOME ESCOLA', 'CNPJ EXECUTORA', 'PROGRAMA', 'PARCELA',
+    'SITUACAO DO PAGAMENTO', 'VALOR CUSTEIO', 'VALOR CAPITAL',
+    'VALOR TOTAL', 'DATA DE LIBERACAO',
+  ].every((field) => normalized.includes(field));
+}
+
 function attendanceExcelUrl(filter: z.output<typeof attendanceFilterSchema>): string {
   const url = new URL(
     'https://webservice.fnde.gov.br/pddeinfo/situacaoatendimentoentidade/situacaoatendimentoentidade/excel',
@@ -303,13 +319,7 @@ export function parsePddeInfoAttendanceHtmlExport(
   const rows = $('tr').toArray().map((row) => (
     $(row).find('th,td').toArray().map((cell) => cleanText($(cell).text()))
   ));
-  const headerIndex = rows.findIndex((values) => {
-    const normalized = values.map(canonicalReportHeader);
-    return normalized.includes('ANO')
-      && normalized.includes('CODIGO ESCOLA')
-      && normalized.includes('DESTINACAO')
-      && normalized.includes('DATA DA ORD DE PAGAMENTO');
-  });
+  const headerIndex = rows.findIndex(isAttendanceHeader);
   if (headerIndex < 0) {
     throw new Error('Exportação HTML de atendimento PDDEInfo sem cabeçalho reconhecível.');
   }
@@ -343,13 +353,7 @@ export async function parsePddeInfoAttendanceWorkbook(
     const values = row.values instanceof Array
       ? row.values.slice(1).map((_value, index) => excelCellText(row.getCell(index + 1)))
       : [];
-    const normalized = values.map((value) => canonicalReportHeader(value));
-    if (
-      normalized.includes('ANO')
-      && normalized.includes('CODIGO ESCOLA')
-      && normalized.includes('DESTINACAO')
-      && normalized.includes('DATA DA ORD DE PAGAMENTO')
-    ) {
+    if (isAttendanceHeader(values)) {
       headerRow = rowNumber;
       headers = values;
     }

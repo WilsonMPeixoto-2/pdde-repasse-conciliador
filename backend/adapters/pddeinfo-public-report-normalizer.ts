@@ -161,6 +161,12 @@ function brazilianDateToIso(value: string): string {
 }
 
 export function normalizeAttendanceRow(row: Record<string, string>): PddeInfoAttendanceObservation {
+  if (
+    !valueByHeader(row, ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento'])
+    && Object.keys(row).some((key) => canonicalHeader(key) === 'DATA DE LIBERACAO')
+  ) {
+    throw new Error('Atendimento PDDEInfo: fonte informa Data de Liberação, mas não demonstra Data da Ordem de Pagamento; evidência de ordem não promovida.');
+  }
   const fiscalYear = Number(requiredByHeader(row, ['Ano']));
   if (fiscalYear !== 2026) throw new Error(`Atendimento fora do exercício 2026: ${fiscalYear}.`);
   const costCents = parseBrazilianMoneyCents(requiredByHeader(row, ['Valor Custeio']));

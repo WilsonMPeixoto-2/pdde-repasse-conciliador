@@ -1,7 +1,7 @@
 import { loadHtml, type HtmlQuery } from './html-query';
 import { canonicalText } from '../core/normalization';
 
-export const PDDEINFO_HTML_PARSER_VERSION = '0.4.1';
+export const PDDEINFO_HTML_PARSER_VERSION = '0.4.2';
 
 export interface PddeInfoExpectedSchool {
   inep: string;
@@ -326,7 +326,16 @@ function parseFinance($: HtmlQuery): PddeInfoRawFinance[] {
     };
 
     const card = $(table).closest('.govbr-subcard');
-    const programLabel = clean(card.find('.govbr-subcard-title > span').first().text());
+    // GOV.BR agora coloca o nome oficial dentro do botão do programa. Usar
+    // somente a classe nominal, nunca os spans de conta, banco ou metadados.
+    const newTitle = card.find('.govbr-subcard-title.govbr-program-title');
+    const newNames = newTitle.find('.govbr-program-name');
+    if (newTitle.length > 0 && (newNames.length !== 1 || !clean(newNames.first().text()))) {
+      throw new Error('PDDEInfo: cabeçalho atual do programa sem nome oficial único.');
+    }
+    const programLabel = newTitle.length > 0
+      ? clean(newNames.first().text())
+      : clean(card.find('.govbr-subcard-title > span').first().text());
 
     for (const row of $(table).find('tr').slice(1).toArray()) {
       const cells = rowCells($, row);
