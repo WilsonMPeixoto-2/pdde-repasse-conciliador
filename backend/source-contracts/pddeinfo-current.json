@@ -1,8 +1,8 @@
 {
   "source": "PDDEINFO",
   "officialHost": "webservice.fnde.gov.br",
-  "observedVersion": "18.09.2026#83f77b",
-  "verifiedAt": "2026-09-24",
+  "observedVersion": "09.12.2026#cbef47",
+  "verifiedAt": "2026-12-26",
   "attendance": {
     "bulkStrategy": "XLSX_OR_TABULAR_EXPORT",
     "year": 2026,

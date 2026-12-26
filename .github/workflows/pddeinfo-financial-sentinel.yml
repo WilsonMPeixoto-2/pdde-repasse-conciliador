@@ -68,7 +68,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: pddeinfo-financial-sentinel-\${{ github.run_id }}
+          name: pddeinfo-financial-sentinel-${{ github.run_id }}
           path: artifacts/pddeinfo-attendance-sentinel.json
           if-no-files-found: warn
           retention-days: 14
@@ -76,7 +76,7 @@ jobs:
       - name: Disparar coleta integral quando houver novidade ou mudança da fonte
         if: steps.sentinel.outputs.delta == 'true' || steps.sentinel.outputs.source_changed == 'true'
         env:
-          GH_TOKEN: \${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
