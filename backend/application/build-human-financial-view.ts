@@ -1,3 +1,4 @@
+import { registrationNeedsAttention } from '../../shared/registration-attention';
 import { assessAttendanceReleaseCoverage } from './attendance-release-coverage';
 import { assertCurrentFiscalYear } from '../core/fiscal-scope';
 import { canonicalAccount } from '../core/normalization';
@@ -576,7 +577,7 @@ function coverageStatus(
   hasRows: boolean,
 ): HumanSourceCoverage['status'] {
   if (publicReports.failures.some((failure) => failure.schoolInep === schoolInep && failure.kind === kind)) {
-    return 'UNAVAILABLE';
+    return hasRows ? 'PARTIAL' : 'UNAVAILABLE';
   }
   return hasRows ? 'AVAILABLE' : 'EMPTY';
 }
@@ -599,6 +600,12 @@ function sourceCoverageFor(
   const releases = (publicReports.attendanceReleases ?? []).filter(r=>r.schoolInep===inep);
   const currentRelease = publicReports.attendanceReleaseSchemaObserved || publicReports.attendanceReleases !== undefined;
   const releaseCoverage = assessAttendanceReleaseCoverage([school], releases).summary;
+  const attendanceFailure = publicReports.failures.some(f=>f.kind==='ATTENDANCE' && f.schoolInep===inep);
+  const hasOrder = publicReports.attendance.some(item=>item.schoolInep===inep);
+  const openingStatus = coverageStatus(publicReports, inep, 'ACCOUNT_OPENING', (publicReports.accountOpenings ?? []).some(item=>item.schoolInep===inep));
+  const releaseStatus: HumanSourceCoverage['status'] = releaseCoverage.complete && !attendanceFailure
+    ? releases.length ? 'AVAILABLE' : 'EMPTY'
+    : releases.length ? 'PARTIAL' : attendanceFailure ? 'UNAVAILABLE' : 'PARTIAL';
   return [
     {
       dataset: 'PDDEInfo · Consulta por Escola',
@@ -607,13 +614,13 @@ function sourceCoverageFor(
     },
     {
       dataset: 'PDDEInfo · Atendimento',
-      status: coverageStatus(publicReports, inep, 'ATTENDANCE', publicReports.attendance.some((item) => item.schoolInep === inep)),
-      detail: 'Custeio, capital, total e data da ordem de pagamento, quando explicitamente publicada.',
+      status: attendanceFailure ? (hasOrder || releases.length ? 'PARTIAL' : 'UNAVAILABLE') : (hasOrder || releases.length ? 'AVAILABLE' : 'EMPTY'),
+      detail: 'Relatório de pagamentos: custeio, capital e total. A liberação e a ordem explícita têm cobertura própria.',
     },
-    ...(currentRelease ? [{dataset:'PDDEInfo · Liberação',status: (releaseCoverage.complete ? 'AVAILABLE' : 'PARTIAL') as HumanSourceCoverage['status'], detail: `${releaseCoverage.matchedRecords}/${releaseCoverage.expectedPaidRecords} pagamentos informados com liberação unívoca; não é data de ordem nem crédito.`}] : []),
+    ...(currentRelease ? [{dataset:'PDDEInfo · Liberação',status: releaseStatus, detail: `${releaseCoverage.matchedRecords}/${releaseCoverage.expectedPaidRecords} pagamentos informados com liberação unívoca; não é data de ordem nem crédito.`}] : []),
     {
       dataset:'PDDEInfo · Ordem de pagamento (campo explícito)',
-      status: publicReports.attendance.some(r=>r.schoolInep===inep) ? 'AVAILABLE' : 'EMPTY',
+      status: coverageStatus(publicReports, inep, 'ATTENDANCE', hasOrder),
       detail:'Ausência do campo não é preenchida pela data de liberação ou pelo SIGEF.',
     },
     {
@@ -623,8 +630,8 @@ function sourceCoverageFor(
     },
     {
       dataset: 'PDDEInfo · Abertura de Conta',
-      status: coverageStatus(publicReports, inep, 'ACCOUNT_OPENING', (publicReports.accountOpenings ?? []).some((item) => item.schoolInep === inep)),
-      detail: 'Situação publicada para abertura/vínculo de conta.',
+      status: openingStatus,
+      detail: openingStatus === 'UNAVAILABLE' ? 'Consulta indisponível na fonte FNDE; não significa inexistência de conta ou de pendência.' : 'Situação publicada para abertura/vínculo de conta.',
     },
     {
       dataset: 'PDDEInfo · Suspensões',
@@ -655,15 +662,7 @@ function normalizedStatus(value: string | null): string {
   return normalizedMatchText(value ?? '');
 }
 
-function registrationNeedsAttention(registration: HumanRegistrationStatus | null | undefined): boolean {
-  if (!registration) return false;
-  const status = normalizedStatus(registration.mandateStatus);
-  const note = normalizedStatus(registration.registrationNote);
-  return status.includes('VENCID')
-    || status.includes('VENCER')
-    || note.includes('PENDENCIA')
-    || note.includes('DESATUALIZ');
-}
+
 
 function accountOpeningNeedsAttention(item: HumanAccountOpeningStatus): boolean {
   const status = normalizedStatus(item.status);

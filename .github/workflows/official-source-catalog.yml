@@ -1,0 +1,33 @@
+name: Official Source Catalog
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "35 13 * * 6"
+  push:
+    branches: [main]
+    paths:
+      - 'backend/source-contracts/official-sources.json'
+      - 'scripts/probe-official-source-catalog.ts'
+      - '.github/workflows/official-source-catalog.yml'
+permissions:
+  contents: read
+concurrency:
+  group: official-source-catalog
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx scripts/probe-official-source-catalog.ts
+      - uses: actions/upload-artifact@v7
+        with:
+          name: official-source-catalog-${{ github.run_id }}
+          path: artifacts/official-source-catalog.json
+          retention-days: 30

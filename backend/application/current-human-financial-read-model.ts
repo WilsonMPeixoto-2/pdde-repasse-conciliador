@@ -1,3 +1,4 @@
+import { registrationNeedsAttention as classifyRegistrationIssue } from '../../shared/registration-attention';
 import { z } from 'zod';
 import {
   humanIndicatorSchema,
@@ -113,12 +114,7 @@ function normalizedHumanStatus(value: string | null | undefined): string {
 function portfolioRegistrationAttention(
   school: z.infer<typeof humanSchoolContentSchema>,
 ): boolean {
-  const status = normalizedHumanStatus(school.registration?.mandateStatus);
-  const note = normalizedHumanStatus(school.registration?.registrationNote);
-  return status.includes('VENCID')
-    || status.includes('VENCER')
-    || note.includes('PENDENCIA')
-    || note.includes('DESATUALIZ');
+  return classifyRegistrationIssue(school.registration);
 }
 
 function portfolioOpeningIssueCount(

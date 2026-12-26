@@ -1,0 +1,116 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-26",
+  "sources": [
+    {
+      "id": "pddeinfo",
+      "role": "PRIMARY",
+      "scope": "UEx: repasses, contas, saldos e cadastro",
+      "url": "https://webservice.fnde.gov.br/pddeinfo/",
+      "probe": "PAGE",
+      "promotable": false
+    },
+    {
+      "id": "sigef",
+      "role": "PRIMARY",
+      "scope": "Ordem, conta e extratos por UEx; crédito requer evidência bancária",
+      "url": "https://www.fnde.gov.br/sigefweb/index.php/extratos",
+      "probe": "PAGE",
+      "promotable": false
+    },
+    {
+      "id": "antonieta-repasses",
+      "role": "AGGREGATE_CONTROL",
+      "scope": "Município/programa/competência, sem identidade escolar comprovada",
+      "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros/dados/tabela-de-repasses",
+      "probe": "PAGE",
+      "promotable": false
+    },
+    {
+      "id": "antonieta-24",
+      "role": "CANDIDATE",
+      "scope": "Execução financeira PDDE Básico; exercício real a validar",
+      "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/24/artifact-metadata",
+      "probe": "ARTIFACT_METADATA",
+      "promotable": false
+    },
+    {
+      "id": "antonieta-59",
+      "role": "CANDIDATE",
+      "scope": "Prestação de contas SiGPC; exercício real a validar",
+      "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/59/artifact-metadata",
+      "probe": "ARTIFACT_METADATA",
+      "promotable": false
+    },
+    {
+      "id": "antonieta-66",
+      "role": "CANDIDATE",
+      "scope": "Execução financeira UEx; último conteúdo validado era 2025",
+      "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/66/artifact-metadata",
+      "probe": "ARTIFACT_METADATA",
+      "promotable": false
+    },
+    {
+      "id": "antonieta-70",
+      "role": "CANDIDATE",
+      "scope": "Saldos UEx; último conteúdo validado era 2025",
+      "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/70/artifact-metadata",
+      "probe": "ARTIFACT_METADATA",
+      "promotable": false
+    },
+    {
+      "id": "sigpc-agil",
+      "role": "CANDIDATE",
+      "scope": "EEx/EM; cobertura das UEx municipais não demonstrada",
+      "url": "https://www.gov.br/fnde/pt-br/assuntos/sistemas/sigpc-agil/sigpc-agil",
+      "probe": "PAGE",
+      "promotable": false
+    },
+    {
+      "id": "pdde-equidade-norma-20-2026",
+      "role": "LEGAL_CONTEXT",
+      "scope": "Vigência e ações; não comprova pagamento nem saldo",
+      "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/legislacao/resolucoes/2026/resolucao-cd-fnde-no-20-de10-de-dezembro-de-2026.pdf",
+      "probe": "PAGE",
+      "promotable": false
+    },
+    {
+      "id": "bb-gestao-agil",
+      "role": "RESTRICTED",
+      "scope": "UEx: movimentos e prestação de contas; integração depende de autorização oficial",
+      "probe": "NONE",
+      "promotable": false
+    },
+    {
+      "id": "portal-transparencia",
+      "role": "RESTRICTED",
+      "scope": "Documentos por favorecido/OB; piloto depende de token oficial",
+      "probe": "NONE",
+      "promotable": false
+    },
+    {
+      "id": "pddeinfo-destinations-2027-02",
+      "role": "CANDIDATE",
+      "scope": "Catálogo 2027 programa 02; descoberta segregada, não representa repasse",
+      "url": "https://webservice.fnde.gov.br/pddeinfo/pddeinfo/sae/get-destinacao/ano/2027/programa/02",
+      "probe": "DESTINATION_CATALOG",
+      "promotable": false
+    },
+    {
+      "id": "pddeinfo-destinations-2027-0A",
+      "role": "CANDIDATE",
+      "scope": "Catálogo 2027 programa 0A; descoberta segregada, não representa repasse",
+      "url": "https://webservice.fnde.gov.br/pddeinfo/pddeinfo/sae/get-destinacao/ano/2027/programa/0A",
+      "probe": "DESTINATION_CATALOG",
+      "promotable": false
+    },
+    {
+      "id": "pddeinfo-destinations-2027-0B",
+      "role": "CANDIDATE",
+      "scope": "Catálogo 2027 programa 0B; descoberta segregada, não representa repasse",
+      "url": "https://webservice.fnde.gov.br/pddeinfo/pddeinfo/sae/get-destinacao/ano/2027/programa/0B",
+      "probe": "DESTINATION_CATALOG",
+      "promotable": false
+    }
+  ]
+}

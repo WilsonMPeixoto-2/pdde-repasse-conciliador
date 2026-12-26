@@ -185,3 +185,7 @@ Planos, auditorias, baselines, handoffs e prompts datados são históricos. Ante
 ## 2026-08-12 — Reaproveitar por componente, não por repositório
 
 **Decisão:** soluções de protótipos paralelos podem ser incorporadas seletivamente. Não haverá migração cega de runtime, banco ou pilha inteira de outro projeto.
+
+## 2026-12-26 — Sentinela de todos os programas e classificação cadastral
+O relatório pago municipal sem filtro de programa é o perímetro do sentinela. Só se compara contra baseline da carteira e exercício, com identidade INEP/CNPJ e tipos explícitos (liberação/ordem). Ausência de uma linha antes publicada é um alerta de revisão, não prova de cancelamento, estorno nem autorização para apagar evidências. Resposta parcial/ambígua produz diagnóstico inconclusivo. Evitar Full repetido por mudança idêntica já verificada em Full bem-sucedido; manter o Full diário.
+A recomendação rotineira de verificar atualização cadastral não é pendência. A regra única é compartilhada pelo relatório, carteira, planilha e UI; a apresentação de snapshots anteriores pode recalcular exclusivamente indicadores derivados, sem reescrever fatos financeiros ou artefatos.

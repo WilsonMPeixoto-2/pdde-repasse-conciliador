@@ -167,3 +167,11 @@ describe('buildHumanFinancialView', () => {
     })).toThrow(/2026/);
   });
 });
+
+it('distingue relatório de abertura indisponível de consulta sem registros', () => {
+  const empty = buildHumanFinancialView({fiscalView: fiscalView as never,publicReports: publicReports as never});
+  const unavailable = buildHumanFinancialView({fiscalView: fiscalView as never, publicReports:{...publicReports, failures:[{kind:'ACCOUNT_OPENING',schoolInep:'33069247',error:'ORA-00904'}]} as never});
+  const find=(view: ReturnType<typeof buildHumanFinancialView>)=>view.schools[0].sourceCoverage?.find(c=>c.dataset==='PDDEInfo · Abertura de Conta');
+  expect(find(empty)?.status).toBe('EMPTY');
+  expect(find(unavailable)).toMatchObject({status:'UNAVAILABLE',detail:expect.stringContaining('não significa inexistência')});
+});

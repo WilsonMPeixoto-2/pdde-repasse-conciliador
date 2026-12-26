@@ -1,3 +1,4 @@
+import { registrationNeedsAttention as classifyRegistrationIssue } from '../../../shared/registration-attention';
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import { BalanceComposition } from '../components/BalanceComposition';
@@ -40,12 +41,7 @@ function openingNeedsAttention(status: string): boolean {
 }
 
 function registrationNeedsAttention(school: HumanSchool): boolean {
-  const status = normalizeStatus(school.registration?.mandateStatus);
-  const note = normalizeStatus(school.registration?.registrationNote);
-  return status.includes('VENCID')
-    || status.includes('VENCER')
-    || note.includes('PENDENCIA')
-    || note.includes('DESATUALIZ');
+  return classifyRegistrationIssue(school.registration);
 }
 
 function coverageStatusLabel(status: HumanSchool['sourceCoverage'][number]['status']): string {

@@ -115,3 +115,6 @@ Depois da configuração segura das variáveis/secrets:
 9. repetição/fallback não duplica dados.
 
 Até esse ciclo real ser comprovado, comunicar **automação implementada**, não “automação plenamente ativada”.
+
+### 26/12/2026 — continuidade da auditoria de fontes
+Ver [issue #98](https://github.com/WilsonMPeixoto-2/pdde-repasse-conciliador/issues/98). Correções do sentinela e cadastro em andamento com validação local real: 538 fatos liberados, 163 escolas, 0 deltas contra o Full 51893435037, e 163/163 notas cadastrais antes alertadas classificadas como recomendação de rotina. Abertura de conta permanece indisponível na origem. Não anunciar atualização de saldo nem persistência do PDDE Online antes de verificar publicação e banco. A preparação de 2027 deve preservar integralmente a trilha 2026 e manter contratos por exercício; não apenas trocar constantes de ano.
