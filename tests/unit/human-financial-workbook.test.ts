@@ -52,6 +52,7 @@ const view: HumanFinancialPortfolioView = {
           paidCusteioCents: 83700, paidCapitalCents: 334800,
         },
         paymentInformedDate: '2026-08-05', paymentOrderDate: '2026-08-04',
+        releaseDate: '2026-08-03', sigefPaymentDate: '2026-08-05', sigefOrderBank: 'OB-SYNTHETIC',
         account: { bank: '001', agency: '0249', number: '0000546402' },
         creditEvidence: {
           status: 'Crédito compatível localizado no extrato SIGEF',
@@ -112,6 +113,7 @@ describe('Excel humano da inteligência financeira', () => {
       'Visão Geral',
       'Escolas',
       'Repasses',
+      'Datas dos Repasses',
       'PDDE Básico',
       'Contas e Saldos',
       'Evolução Mensal',
@@ -121,6 +123,11 @@ describe('Excel humano da inteligência financeira', () => {
       'Prestação de Contas',
       'Cobertura das Fontes',
     ]);
+    const dates = workbook.getWorksheet('Datas dos Repasses')!;
+    expect(dates.getCell('F4').value).toBe('03/08/2026');
+    expect(dates.getCell('G4').value).toBe('04/08/2026');
+    expect(dates.getCell('H4').value).toBe('05/08/2026');
+    expect(dates.getCell('I4').value).toBe('OB-SYNTHETIC');
     for (const sheet of workbook.worksheets) {
       expect(sheet.columnCount).toBeLessThanOrEqual(25);
     }

@@ -1,3 +1,5 @@
+import { assessAttendanceReleaseCoverage } from './attendance-release-coverage';
+import { buildFiscalHumanView } from './build-fiscal-human-view';
 import { isDeepStrictEqual } from 'node:util';
 import { buildMonitoringOperationalView } from './build-monitoring-operational-view';
 import { canonicalAccount, canonicalText } from '../core/normalization';
@@ -89,6 +91,10 @@ function addDays(value: string, days: number): string {
 
 export function analyzeLiveFinancialConsistency(raw: RawFinancialMonitoring): LiveFinancialConsistencyReport {
   const errors: string[] = [];
+  if(raw.publicReports?.attendanceReleaseSchemaObserved || raw.publicReports?.attendanceReleases !== undefined) {
+    const recalculated=assessAttendanceReleaseCoverage(buildFiscalHumanView(raw).schools,raw.publicReports.attendanceReleases ?? []).summary;
+    if(!recalculated.complete || !isDeepStrictEqual(recalculated,raw.attendanceReleaseCoverage)) errors.push('ATTENDANCE_RELEASE_COVERAGE_INCOMPLETE_OR_INCONSISTENT');
+  }
   const expectedTemporal = recomputeTemporal(raw);
   if (!isDeepStrictEqual(raw.quality.paymentTemporalCoverage, expectedTemporal)) {
     errors.push('TEMPORAL_SUMMARY_STALE');

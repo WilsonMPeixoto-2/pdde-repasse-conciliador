@@ -596,6 +596,9 @@ function sourceCoverageFor(
       : statements.some((statement) => statement.collectionStatus === 'PARTIAL')
         ? 'PARTIAL'
         : 'AVAILABLE';
+  const releases = (publicReports.attendanceReleases ?? []).filter(r=>r.schoolInep===inep);
+  const currentRelease = publicReports.attendanceReleaseSchemaObserved || publicReports.attendanceReleases !== undefined;
+  const releaseCoverage = assessAttendanceReleaseCoverage([school], releases).summary;
   return [
     {
       dataset: 'PDDEInfo · Consulta por Escola',
@@ -605,7 +608,13 @@ function sourceCoverageFor(
     {
       dataset: 'PDDEInfo · Atendimento',
       status: coverageStatus(publicReports, inep, 'ATTENDANCE', publicReports.attendance.some((item) => item.schoolInep === inep)),
-      detail: 'Custeio, capital, total e data da ordem de pagamento.',
+      detail: 'Custeio, capital, total e data da ordem de pagamento, quando explicitamente publicada.',
+    },
+    ...(currentRelease ? [{dataset:'PDDEInfo · Liberação',status: (releaseCoverage.complete ? 'AVAILABLE' : 'PARTIAL') as HumanSourceCoverage['status'], detail: `${releaseCoverage.matchedRecords}/${releaseCoverage.expectedPaidRecords} pagamentos informados com liberação unívoca; não é data de ordem nem crédito.`}] : []),
+    {
+      dataset:'PDDEInfo · Ordem de pagamento (campo explícito)',
+      status: publicReports.attendance.some(r=>r.schoolInep===inep) ? 'AVAILABLE' : 'EMPTY',
+      detail:'Ausência do campo não é preenchida pela data de liberação ou pelo SIGEF.',
     },
     {
       dataset: 'PDDEInfo · Cadastro',

@@ -186,7 +186,7 @@ export async function collectPddeInfoPublicPortfolio(
     const expectedCnpj = masterCnpj.get(inep);
     if (expectedCnpj && cnpj && cnpj !== expectedCnpj) throw new Error('Relatório retornou CNPJ divergente da escola.');
   }
-  function preserveAttendanceRelease(row: Record<string,string>, report: PddeInfoPublicReportResult, expectedInep?: string): void {
+  function preserveAttendanceRelease(row: Record<string,string>, report: PddeInfoPublicReportResult, expectedInep?: string): PddeInfoAttendanceReleaseObservation | null {
     const observation = normalizeAttendanceReleaseRow(row);
     if (!observation || !uniqueIneps.has(observation.schoolInep)) return observation;
     verifySchool(observation.schoolInep, observation.uexCnpj, expectedInep);

@@ -50,6 +50,7 @@ const school = {
       },
       paymentInformedDate: '2026-08-05',
       paymentOrderDate: '2026-08-04',
+      releaseDate: '2026-08-03', sigefPaymentDate: '2026-08-05', sigefOrderBank: 'OB-SYNTHETIC',
       account: { bank: '001', agency: '0249', number: '0000546402' },
       creditEvidence: { status: 'Crédito localizado', date: '2026-08-05', amountCents: 70000, document: 'DOC123' },
       note: null,
@@ -161,7 +162,10 @@ describe('navegação financeira direta', () => {
     expect(html).toContain('Programado custeio');
     expect(html).toContain('Programado capital');
     expect(html).toContain('Pagamento informado');
-    expect(html).toContain('Ordem FNDE');
+    expect(html).toContain('Data da ordem PDDEInfo');
+    expect(html).toContain('Liberação PDDEInfo');
+    expect(html).toContain('Pagamento SIGEF');
+    expect(html).toContain('OB-SYNTHETIC');
     expect(html).toContain('Crédito localizado');
     expect(html).toContain('EM Escola Teste');
   });

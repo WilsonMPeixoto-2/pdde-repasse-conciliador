@@ -107,6 +107,12 @@ jobs:
       - name: Exigir cobertura oficial completa da carteira real
         run: >-
           node -e "const fs=require('node:fs'); const s=JSON.parse(fs.readFileSync('artifacts/full-163-session/session.json','utf8')); const p=s.officialPaymentCoverage?.pddeBasic; if(s.schoolCount!==163||!p||p.secondPaidCount!==163||p.secondPendingCount!==0||p.completeSecondCycle!==true){console.error('Cobertura oficial do 2º ciclo incompleta',s);process.exit(2)} console.log(JSON.stringify({schoolCount:s.schoolCount,secondPaidCount:p.secondPaidCount,secondRegularPaidCount:p.secondRegularPaidCount,secondInfancyPaidCount:p.secondInfancyPaidCount,secondPaymentInformedCents:p.secondPaymentInformedCents,reconciliationStatus:s.reconciliationStatus}))"
+      - name: Exigir correspondência unívoca do Atendimento PDDEInfo atualizado
+        run: >-
+          node -e "const f=JSON.parse(require('node:fs').readFileSync('.tmp/monitor-all-163/financial-intelligence.json','utf8'));
+          const c=f.attendanceReleaseCoverage;
+          if(!c||c.complete!==true||c.expectedPaidRecords<=0||c.matchedRecords!==c.expectedPaidRecords||c.observations!==c.matchedRecords||c.unmatchedObservations!==0||c.failures.length!==0)process.exit(2);
+          console.log(JSON.stringify({attendanceReleaseCoverage:c,attendanceOrderCoverage:f.attendanceOrderCoverage}))"
       - name: Registrar conciliação bancária como dimensão independente
         run: >-
           node -e "const fs=require('node:fs'); const s=JSON.parse(fs.readFileSync('artifacts/full-163-session/session.json','utf8')); console.log(JSON.stringify({reconciliationStatus:s.reconciliationStatus,meaning:s.reconciliationStatus==='COMPLETE'?'extratos conciliados nas janelas exigidas':'pagamento oficial validado; parte dos extratos públicos ainda não cobre a janela de conciliação'}))"
