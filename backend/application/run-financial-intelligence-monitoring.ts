@@ -1,3 +1,4 @@
+import { canonicalAccount } from '../core/normalization';
 import { assessAttendanceReleaseCoverage } from './attendance-release-coverage';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -254,11 +255,21 @@ function annotateRecoveredAccounts(
     ));
     if (installments.length !== 1) continue;
     const installment = installments[0];
+    const claims = recoveries.filter(other => other.schoolInep === recovery.schoolInep
+      && other.schoolCnpj.replace(/\D/g, '') === recovery.schoolCnpj.replace(/\D/g, '')
+      && other.programCode === recovery.programCode && other.action === recovery.action
+      && other.installment === recovery.installment && other.amountCents === recovery.amountCents);
     if (
-      recovery.paymentDate
+      claims.length === 1 && recovery.paymentDate && recovery.orderBank?.trim()
+      && recovery.account && installment.account
+      && canonicalAccount(recovery.account) === canonicalAccount(installment.account)
       && (recovery.status === 'RECOVERED' || recovery.status === 'CONFIRMED')
     ) {
+      // paymentInformedDate is the historical alias. The PDDEInfo order
+      // date and bank-credit evidence remain independent.
       installment.paymentInformedDate = recovery.paymentDate;
+      installment.sigefPaymentDate = recovery.paymentDate;
+      installment.sigefOrderBank = recovery.orderBank;
     }
     installment.note = installment.note ? `${installment.note} ${evidence}` : evidence;
   }

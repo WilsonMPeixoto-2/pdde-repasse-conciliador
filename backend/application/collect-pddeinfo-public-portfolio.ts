@@ -12,6 +12,7 @@ import {
   normalizeAccountingRow,
   normalizeAccountOpeningRow,
   normalizeAttendanceRow,
+  explicitAttendanceOrderValue,
   normalizeAttendanceReleaseRow,
   normalizeBalanceRow,
   normalizeRegistrationRow,
@@ -210,7 +211,7 @@ export async function collectPddeInfoPublicPortfolio(
       for (const row of report.rows) {
         try {
           const release = preserveAttendanceRelease(row, report);
-          if (release) { attendanceReleaseSchemaObserved = true; if (uniqueIneps.has(release.schoolInep)) attendanceCoveredIneps.add(release.schoolInep); if (!Object.keys(row).some(k => /Data da Ord\./i.test(k))) continue; }
+          if (release) { attendanceReleaseSchemaObserved = true; if (uniqueIneps.has(release.schoolInep)) attendanceCoveredIneps.add(release.schoolInep); if (!explicitAttendanceOrderValue(row)) continue; }
           const normalized = normalizeAttendanceRow(row);
           if (!uniqueIneps.has(normalized.schoolInep)) continue;
           verifySchool(normalized.schoolInep, normalized.uexCnpj);
@@ -253,7 +254,7 @@ export async function collectPddeInfoPublicPortfolio(
       for (const row of report.rows) {
         try {
           const release = preserveAttendanceRelease(row, report, school.inep);
-          if (release) { attendanceReleaseSchemaObserved = true; attendanceCoveredIneps.add(release.schoolInep); if (!Object.keys(row).some(k => /Data da Ord\./i.test(k))) continue; }
+          if (release) { attendanceReleaseSchemaObserved = true; attendanceCoveredIneps.add(release.schoolInep); if (!explicitAttendanceOrderValue(row)) continue; }
           const normalized = normalizeAttendanceRow(row);
           verifySchool(normalized.schoolInep, normalized.uexCnpj, school.inep);
           orders.push(normalized);

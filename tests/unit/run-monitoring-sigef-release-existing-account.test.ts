@@ -157,6 +157,7 @@ describe('Qualidade: P1 nominal do PDDEInfo e parcela 1 do SIGEF', () => {
   test.each(actions)('confirma uma ordem única da ação %s sem rebatizar a parcela ou confundir crédito',async (action,code)=>{
     const result=await runQuality(action,code);
     expect(result.raw.accountRecoveries[0]).toMatchObject({status:'CONFIRMED',installment:'P1',paymentDate:'2026-08-05',orderBank:'900001'});
+    expect(result.human.schools[0].programs[0].installments[0]).toMatchObject({paymentInformedDate:'2026-08-05',sigefPaymentDate:'2026-08-05',sigefOrderBank:'900001',paymentOrderDate:null});
     expect(result.raw.releaseQueries[0].releases[0].installmentCode).toBe('1');
     expect(result.raw.schools[0].repasses[0]).toMatchObject({installment:'P1',dataOrdem:null});
     expect(result.operational.repasses[0].bankCreditStatus).toBe('CONSULTA_INCONCLUSIVA');
@@ -168,10 +169,12 @@ describe('Qualidade: P1 nominal do PDDEInfo e parcela 1 do SIGEF', () => {
   ])('não promove evidência conflitante ou incompleta: %j',async override=>{
     const result=await runQuality(...actions[0],[override]);
     expect(result.raw.accountRecoveries[0]).toMatchObject({status:'NOT_FOUND',paymentDate:null,orderBank:null});
+    expect(result.human.schools[0].programs[0].installments[0]).toMatchObject({sigefPaymentDate:null,sigefOrderBank:null,paymentOrderDate:null});
   });
   test('não promove equivalência de parcela sem conta previamente comprovada',async()=>{
     const result=await runQuality(...actions[0],[{}],false);
     expect(result.raw.accountRecoveries[0]).toMatchObject({status:'NOT_FOUND',paymentDate:null,orderBank:null});
+    expect(result.human.schools[0].programs[0].installments[0]).toMatchObject({sigefPaymentDate:null,sigefOrderBank:null,paymentOrderDate:null});
   });
   test('não reutiliza a mesma ordem para rótulos P1 e sem parcela concorrentes',async()=>{
     const result=await runQuality(...actions[0],[{}],true,true);
@@ -193,6 +196,7 @@ describe('Qualidade: P1 nominal do PDDEInfo e parcela 1 do SIGEF', () => {
   test('preserva ambas as ordens se são compatíveis, sem selecionar uma arbitrariamente',async()=>{
     const result=await runQuality(...actions[0],[{},{id:'outra-ob',orderBank:'900002'}]);
     expect(result.raw.accountRecoveries[0]).toMatchObject({status:'AMBIGUOUS',paymentDate:null,orderBank:null});
+    expect(result.human.schools[0].programs[0].installments[0]).toMatchObject({sigefPaymentDate:null,sigefOrderBank:null,paymentOrderDate:null});
     expect(result.raw.accountRecoveries[0].candidates).toHaveLength(2);
   });
 });

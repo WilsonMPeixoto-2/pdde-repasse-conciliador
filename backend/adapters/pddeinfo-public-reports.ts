@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer';
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { loadHtml } from './html-query';
+import { isAttendanceOrderHeader } from './pddeinfo-public-report-normalizer';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
 import {
@@ -276,7 +277,7 @@ function isAttendanceHeader(values: string[]): boolean {
   if (!['ANO', 'CODIGO ESCOLA', 'DESTINACAO'].every((field) => normalized.includes(field))) {
     return false;
   }
-  if (normalized.includes('DATA DA ORD DE PAGAMENTO')) return true;
+  if (values.some(isAttendanceOrderHeader)) return true;
 
   return [
     'NOME ESCOLA', 'CNPJ EXECUTORA', 'PROGRAMA', 'PARCELA',

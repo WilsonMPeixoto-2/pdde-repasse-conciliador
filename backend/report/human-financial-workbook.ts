@@ -343,7 +343,7 @@ function buildTransferDates(workbook: ExcelJS.Workbook, view: HumanFinancialPort
   header(sheet.addRow(['SME','INEP','Programa / ação','Parcela','Valor informado','Liberação PDDEInfo','Data da ordem PDDEInfo','Pagamento SIGEF','OB SIGEF','Crédito bancário']));
   for(const school of view.schools) for(const program of school.programs) for(const i of program.installments) sheet.addRow([
     safeText(school.school.sme),safeText(school.school.inep),safeText(program.name),safeText(i.installment ?? 'Sem divisão'),reais(i.paymentInformedCents),
-    brDate(i.releaseDate ?? null),brDate(i.paymentOrderDate),brDate(i.sigefPaymentDate ?? i.paymentInformedDate),safeText(i.sigefOrderBank ?? ''),brDate(i.creditEvidence.date),
+    brDate(i.releaseDate ?? null),brDate(i.paymentOrderDate),brDate(i.sigefPaymentDate === undefined ? i.paymentInformedDate : i.sigefPaymentDate),safeText(i.sigefOrderBank ?? ''),brDate(i.creditEvidence.date),
   ]);
   moneyColumns(sheet,[5]);formatData(sheet);
   for(const n of [1,2,9]) sheet.getColumn(n).numFmt='@';
@@ -371,7 +371,7 @@ function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfoli
           reais(b?.programmedCusteioCents ?? null), reais(b?.programmedCapitalCents ?? null),
           reais(b?.adjustmentCusteioCents ?? null), reais(b?.adjustmentCapitalCents ?? null),
           reais(installment.programmedCents), reais(b?.paidCusteioCents ?? null), reais(b?.paidCapitalCents ?? null),
-          reais(installment.paymentInformedCents), brDate(installment.paymentInformedDate), brDate(installment.paymentOrderDate),
+          reais(installment.paymentInformedCents), brDate(installment.sigefPaymentDate === undefined ? installment.paymentInformedDate : installment.sigefPaymentDate), brDate(installment.paymentOrderDate),
           safeText(installment.account?.bank ?? ''), safeText(installment.account?.agency ?? ''), safeText(installment.account?.number ?? ''),
           safeText(installment.creditEvidence.status), brDate(installment.creditEvidence.date),
           reais(installment.creditEvidence.amountCents), safeText(installment.creditEvidence.document ?? ''),

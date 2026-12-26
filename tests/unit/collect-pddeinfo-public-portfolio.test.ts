@@ -388,3 +388,13 @@ it('recusa saldo de outro CNPJ e não atribui cadastros de outro INEP',async()=>
   expect(result.balances).toEqual([]);
   expect(result.failures.map(x=>x.kind)).toEqual(expect.arrayContaining(['ATTENDANCE','REGISTRATION','BALANCE']));
 });
+
+it.each(['DATA DA ORD PAGAMENTO','Data da Ordem de Pagamento'])('conserva a data antiga explícita junto à liberação: %s',async(header)=>{
+  const {'Data da Ord. de Pagamento':_removed,...rest}=attendanceRow(schools[0].inep);
+  const row={...rest,[header]:'05/08/2026','Data de Liberação':'04/08/2026',Parcela:'1','Situação do Pagamento':'Pago'};
+  const fetchReport:PublicPortfolioFetchReport=async({filter})=>report(filter.kind,filter.kind==='ATTENDANCE'?[row]:[]);
+  const result=await collectPddeInfoPublicPortfolio({schools:[schools[0]],fiscalYear:2026,fetchReport,fetchBulkAttendance:async()=>report('ATTENDANCE',[row]),discoverBalanceMonths:async()=>[]});
+  expect(result.attendanceReleases).toHaveLength(1);expect(result.attendanceReleases?.[0].releaseDate).toBe('2026-08-04');
+  expect(result.attendance).toHaveLength(1);expect(result.attendance[0].paymentOrderDate).toBe('2026-08-05');
+  expect(result.failures).toEqual([]);
+});

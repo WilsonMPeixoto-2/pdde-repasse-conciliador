@@ -40,7 +40,7 @@ export function RepasseOverviewPage() {
                 <td>{formatMoney(b?.programmedCusteioCents ?? null)}</td><td>{formatMoney(b?.programmedCapitalCents ?? null)}</td>
                 <td>{formatMoney(b?.adjustmentCusteioCents ?? null)}</td><td>{formatMoney(b?.adjustmentCapitalCents ?? null)}</td>
                 <td>{formatMoney(installment.programmedCents)}</td><td>{formatMoney(b?.paidCusteioCents ?? null)}</td><td>{formatMoney(b?.paidCapitalCents ?? null)}</td>
-                <td>{formatMoney(installment.paymentInformedCents)}</td><td>{formatDate(installment.releaseDate ?? null)}</td><td>{formatDate(installment.sigefPaymentDate ?? installment.paymentInformedDate)}</td><td>{installment.sigefOrderBank ?? "—"}</td><td>{formatDate(installment.paymentOrderDate)}</td>
+                <td>{formatMoney(installment.paymentInformedCents)}</td><td>{formatDate(installment.releaseDate ?? null)}</td><td>{formatDate(installment.sigefPaymentDate === undefined ? installment.paymentInformedDate : installment.sigefPaymentDate)}</td><td>{installment.sigefOrderBank ?? "—"}</td><td>{formatDate(installment.paymentOrderDate)}</td>
                 <td>{installment.account ? `Banco ${installment.account.bank} · Ag. ${installment.account.agency} · ${installment.account.number}` : '—'}</td>
                 <td><strong>{installment.creditEvidence.status}</strong><small>{installment.creditEvidence.date ? `${formatDate(installment.creditEvidence.date)} · ${formatMoney(installment.creditEvidence.amountCents)}` : ''}</small></td>
               </tr>;

@@ -137,13 +137,12 @@ export function SchoolContent({ school }: { school: HumanSchool }) {
                               <div className="installment-row__title">{installment.installment ?? 'Repasse'}</div>
                               <div className="installment-row__date">
                                 {installment.paymentInformedCents > 0
-                                  ? installment.paymentInformedDate
-                                    ? `Pagamento informado ${formatDate(installment.paymentInformedDate)}`
-                                    : 'Pagamento informado no PDDEInfo'
+                                  ? 'Pagamento informado no PDDEInfo'
                                   : 'Pagamento ainda não informado'}
+                                {(installment.sigefPaymentDate === undefined ? installment.paymentInformedDate : installment.sigefPaymentDate) ? ` · Pagamento SIGEF ${formatDate(installment.sigefPaymentDate === undefined ? installment.paymentInformedDate : installment.sigefPaymentDate)}` : ''}
                                 {installment.releaseDate ? ` · Liberação PDDEInfo ${formatDate(installment.releaseDate)}` : ""}
                                 {installment.sigefOrderBank ? ` · OB SIGEF ${installment.sigefOrderBank}` : ""}
-                                {installment.paymentOrderDate ? ` · Ordem FNDE ${formatDate(installment.paymentOrderDate)}` : ''}
+                                {installment.paymentOrderDate ? ` · Data da ordem PDDEInfo ${formatDate(installment.paymentOrderDate)}` : ''}
                               </div>
                               {creditLocated ? <div className="installment-row__date">Crédito compatível localizado {installment.creditEvidence.date ? `em ${formatDate(installment.creditEvidence.date)}` : ''}</div> : null}
                               {installment.breakdown ? (

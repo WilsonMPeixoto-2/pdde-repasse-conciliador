@@ -197,16 +197,25 @@ function normalizeAttendanceFacts(row: Record<string, string>): Omit<PddeInfoAtt
   };
 }
 
+/** The order date requires an explicit, unambiguous semantic header. */
+export function isAttendanceOrderHeader(header: string): boolean {
+  return ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento', 'Data da Ordem de Pagamento', 'Data da Ordem Pagamento'].map(canonicalHeader).includes(canonicalHeader(header));
+}
+export function explicitAttendanceOrderValue(row: Record<string, string>): string | null {
+  const values = [...new Set(Object.entries(row).filter(([key]) => isAttendanceOrderHeader(key)).map(([,value]) => value.trim()))];
+  if (values.length > 1) throw new Error('Data da Ordem de Pagamento ambígua.');
+  return values[0] || null;
+}
 export function normalizeAttendanceRow(row: Record<string, string>): PddeInfoAttendanceObservation {
   if (
-    !valueByHeader(row, ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento'])
+    !explicitAttendanceOrderValue(row)
     && Object.keys(row).some((key) => canonicalHeader(key) === 'DATA DE LIBERACAO')
   ) {
     throw new Error('Atendimento PDDEInfo: fonte informa Data de Liberação, mas não demonstra Data da Ordem de Pagamento; evidência de ordem não promovida.');
   }
   return {
     ...normalizeAttendanceFacts(row),
-    paymentOrderDate: brazilianDateToIso(requiredByHeader(row, ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento'])),
+    paymentOrderDate: brazilianDateToIso(explicitAttendanceOrderValue(row) ?? (()=>{ throw new Error('Relatório PDDEInfo sem campo obrigatório: Data da Ord. de Pagamento.'); })()),
   };
 }
 
