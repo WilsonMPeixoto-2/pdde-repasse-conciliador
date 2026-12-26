@@ -359,3 +359,32 @@ it('simula 163 escolas e 11 competências com 2.608 tarefas e falhas controladas
   }
   expect(result.attendance).toEqual([]);expect(result.balances).toEqual([]);
 });
+it('guarda as duas liberações explícitas e conserva falha de cobertura da ordem',async()=>{
+  const releases = ['33069247','33069433'].map((inep,index)=>{
+    const {'Data da Ord. de Pagamento':_unused,...rest}=attendanceRow(inep);
+    return {...rest,'Código Município IBGE':'3304557','Data de Liberação':index===0?'04/08/2026':'16/09/2026',Parcela:'1','Situação do Pagamento':'Pago'};
+  });
+  const fetchReport:PublicPortfolioFetchReport=async({filter})=>{
+    if(filter.kind==='ATTENDANCE') return report('ATTENDANCE',releases.filter(r=>r['Código Escola']===filter.inep));
+    return report(filter.kind,[]);
+  };
+  const result=await collectPddeInfoPublicPortfolio({schools,fiscalYear:2026,fetchReport,fetchBulkAttendance:async()=>report('ATTENDANCE',releases),discoverBalanceMonths:async()=>[]});
+  expect(result.attendance).toHaveLength(0);
+  expect(result.attendanceReleases?.map(x=>[x.schoolInep,x.releaseDate])).toEqual(expect.arrayContaining([['33069247','2026-08-04'],['33069433','2026-09-16']]));
+  expect(result.attendanceReleases).toHaveLength(4); // bulk + individual source, provenance preserved
+  expect(result.failures.filter(x=>x.kind==='ATTENDANCE')).toHaveLength(2);
+  expect(result.failures.filter(x=>x.kind==='ATTENDANCE_BULK')).toHaveLength(1);
+});
+it('recusa saldo de outro CNPJ e não atribui cadastros de outro INEP',async()=>{
+  const fetchReport:PublicPortfolioFetchReport=async({filter})=>{
+    if(filter.kind==='ATTENDANCE')return report('ATTENDANCE',[attendanceRow('33069433')]);
+    if(filter.kind==='REGISTRATION')return report('REGISTRATION',[{...registrationRow,'Código Escola':'33069433'}]);
+    if(filter.kind==='BALANCE')return report('BALANCE',[{...balanceRow,CNPJ:'12345678000190'}],'2026-06-30');
+    return report(filter.kind,[]);
+  };
+  const result=await collectPddeInfoPublicPortfolio({schools:[{...schools[0],cnpj:'04500463000173'}],fiscalYear:2026,fetchReport,discoverBalanceMonths:async()=>['06-2026']});
+  expect(result.attendance).toEqual([]);
+  expect(result.registrations).toEqual([]);
+  expect(result.balances).toEqual([]);
+  expect(result.failures.map(x=>x.kind)).toEqual(expect.arrayContaining(['ATTENDANCE','REGISTRATION','BALANCE']));
+});

@@ -12,12 +12,14 @@ import {
   normalizeAccountingRow,
   normalizeAccountOpeningRow,
   normalizeAttendanceRow,
+  normalizeAttendanceReleaseRow,
   normalizeBalanceRow,
   normalizeRegistrationRow,
   normalizeSuspensionRow,
   type PddeInfoAccountingObservation,
   type PddeInfoAccountOpeningObservation,
   type PddeInfoAttendanceObservation,
+  type PddeInfoAttendanceReleaseObservation,
   type PddeInfoBalanceObservation,
   type PddeInfoRegistrationObservation,
   type PddeInfoSuspensionObservation,
@@ -77,6 +79,7 @@ export interface PortfolioBalanceObservation extends PddeInfoBalanceObservation 
 
 export interface PddeInfoPublicPortfolioResult {
   attendance: PddeInfoAttendanceObservation[];
+  attendanceReleases?: Array<PddeInfoAttendanceReleaseObservation & {sourceUrl:string;queriedAt:string}>;
   accounting: PddeInfoAccountingObservation[];
   registrations: PddeInfoRegistrationObservation[];
   accountOpenings: PddeInfoAccountOpeningObservation[];
@@ -165,6 +168,7 @@ export async function collectPddeInfoPublicPortfolio(
   const browserFallback = options.browserFallback ?? true;
   const balanceMode = options.balanceMode ?? 'LATEST';
   const attendance: PddeInfoAttendanceObservation[] = [];
+  const attendanceReleases: NonNullable<PddeInfoPublicPortfolioResult['attendanceReleases']> = [];
   const accounting: PddeInfoAccountingObservation[] = [];
   const registrations: PddeInfoRegistrationObservation[] = [];
   const accountOpenings: PddeInfoAccountOpeningObservation[] = [];
@@ -173,6 +177,19 @@ export async function collectPddeInfoPublicPortfolio(
   const failures: PublicPortfolioFailure[] = [];
   const artifacts: PublicPortfolioArtifact[] = [];
   const attendanceCoveredIneps = new Set<string>();
+
+  const masterCnpj = new Map(schools.map((school) => [school.inep, normalizedCnpj(school.cnpj)]));
+  function verifySchool(inep: string, cnpj?: string | null, expectedInep?: string): void {
+    if (expectedInep && inep !== expectedInep) throw new Error('Relatório retornou INEP divergente da consulta.');
+    const expectedCnpj = masterCnpj.get(inep);
+    if (expectedCnpj && cnpj && cnpj !== expectedCnpj) throw new Error('Relatório retornou CNPJ divergente da escola.');
+  }
+  function preserveAttendanceRelease(row: Record<string,string>, report: PddeInfoPublicReportResult, expectedInep?: string): void {
+    const observation = normalizeAttendanceReleaseRow(row);
+    if (!observation || !uniqueIneps.has(observation.schoolInep)) return;
+    verifySchool(observation.schoolInep, observation.uexCnpj, expectedInep);
+    attendanceReleases.push({...observation,sourceUrl:report.sourceUrl,queriedAt:report.queriedAt});
+  }
 
   if (fetchBulkAttendance) {
     try {
@@ -185,12 +202,23 @@ export async function collectPddeInfoPublicPortfolio(
       });
       options.signal?.throwIfAborted();
       artifacts.push(artifact(report, {}));
+      const bulkErrors = new Set<string>();
+      const bulkOrders: PddeInfoAttendanceObservation[] = [];
       for (const row of report.rows) {
-        const normalized = normalizeAttendanceRow(row);
-        if (!uniqueIneps.has(normalized.schoolInep)) continue;
-        attendance.push(normalized);
-        attendanceCoveredIneps.add(normalized.schoolInep);
+        try {
+          preserveAttendanceRelease(row, report);
+          const normalized = normalizeAttendanceRow(row);
+          if (!uniqueIneps.has(normalized.schoolInep)) continue;
+          verifySchool(normalized.schoolInep, normalized.uexCnpj);
+          bulkOrders.push(normalized);
+        } catch (cause) { bulkErrors.add(errorText(cause)); }
       }
+      if (bulkErrors.size > 0) {
+        // Do not claim complete order coverage from a partial bulk report.
+        throw new Error([...bulkErrors].sort().join('; '));
+      }
+      attendance.push(...bulkOrders);
+      for (const row of bulkOrders) attendanceCoveredIneps.add(row.schoolInep);
     } catch (cause) {
       options.signal?.throwIfAborted();
       failures.push({ kind: 'ATTENDANCE_BULK', error: errorText(cause) });
@@ -214,19 +242,28 @@ export async function collectPddeInfoPublicPortfolio(
     });
     signal?.throwIfAborted();
     artifacts.push(artifact(report, { schoolInep: school.inep }));
+    if (kind === 'ATTENDANCE') {
+      const errors = new Set<string>();
+      const orders: PddeInfoAttendanceObservation[] = [];
+      for (const row of report.rows) {
+        try {
+          preserveAttendanceRelease(row, report, school.inep);
+          const normalized = normalizeAttendanceRow(row);
+          verifySchool(normalized.schoolInep, normalized.uexCnpj, school.inep);
+          orders.push(normalized);
+        } catch (cause) { errors.add(errorText(cause)); }
+      }
+      if (errors.size > 0) throw new Error([...errors].sort().join('; '));
+      attendance.push(...orders);
+      if (orders.length > 0) attendanceCoveredIneps.add(school.inep);
+      return;
+    }
     for (const row of report.rows) {
       switch (kind) {
-        case 'ATTENDANCE': {
-          const normalized = normalizeAttendanceRow(row);
-          if (!uniqueIneps.has(normalized.schoolInep)) continue;
-          attendance.push(normalized);
-          attendanceCoveredIneps.add(normalized.schoolInep);
-          break;
-        }
-        case 'ACCOUNTING': accounting.push(normalizeAccountingRow(row)); break;
-        case 'REGISTRATION': registrations.push(normalizeRegistrationRow(row)); break;
-        case 'ACCOUNT_OPENING': accountOpenings.push(normalizeAccountOpeningRow(row)); break;
-        case 'SUSPENSION': suspensions.push(normalizeSuspensionRow(row)); break;
+        case 'ACCOUNTING': { const entry = normalizeAccountingRow(row); verifySchool(entry.schoolInep,entry.uexCnpj,school.inep); accounting.push(entry); break; }
+        case 'REGISTRATION': { const entry=normalizeRegistrationRow(row); verifySchool(entry.schoolInep,entry.uexCnpj,school.inep); registrations.push(entry); break; }
+        case 'ACCOUNT_OPENING': { const entry=normalizeAccountOpeningRow(row); verifySchool(entry.schoolInep,entry.uexCnpj,school.inep); accountOpenings.push(entry); break; }
+        case 'SUSPENSION': { const entry=normalizeSuspensionRow(row); verifySchool(entry.schoolInep,entry.uexCnpj,school.inep); suspensions.push(entry); break; }
       }
     }
   }, {
@@ -311,6 +348,7 @@ export async function collectPddeInfoPublicPortfolio(
           report.coverageThrough
             ?? (() => { throw new Error('Relatório de saldo sem data de cobertura.'); })(),
         );
+        if (normalized.uexCnpj !== cnpj) throw new Error('Relatório de saldo retornou CNPJ divergente da consulta.');
         balances.push({ ...normalized, schoolIneps });
       }
     }, {
@@ -363,6 +401,7 @@ export async function collectPddeInfoPublicPortfolio(
   options.signal?.throwIfAborted();
   return {
     attendance,
+    ...(attendanceReleases.length > 0 ? { attendanceReleases: attendanceReleases.sort((a,b)=>a.schoolInep.localeCompare(b.schoolInep)||a.destination.localeCompare(b.destination)||a.releaseDate.localeCompare(b.releaseDate)||a.sourceUrl.localeCompare(b.sourceUrl)) } : {}),
     accounting,
     registrations,
     accountOpenings,

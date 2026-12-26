@@ -19,6 +19,14 @@ export interface PddeInfoAttendanceObservation {
   paymentOrderDate: string;
 }
 
+// Explicitly different official observation: absence of an order date is not
+// evidence of the date of an order or of a bank credit.
+export interface PddeInfoAttendanceReleaseObservation extends Omit<PddeInfoAttendanceObservation, 'paymentOrderDate'> {
+  releaseDate: string;
+  sourceInstallment: string | null;
+  sourcePaymentStatus: string | null;
+}
+
 export interface PddeInfoBalanceObservation {
   coverageThrough: string;
   uexCnpj: string;
@@ -95,14 +103,15 @@ function valueByHeader(
   candidates: readonly string[],
 ): string | null {
   const wanted = candidates.map(canonicalHeader);
-  for (const [key, value] of Object.entries(row)) {
-    const normalized = canonicalHeader(key);
-    if (wanted.some((candidate) => normalized === candidate || normalized.includes(candidate))) {
-      const cleaned = value.trim();
-      return cleaned || null;
-    }
-  }
-  return null;
+  const entries = Object.entries(row).map(([key, value]) => ({ key: canonicalHeader(key), value: value.trim() }));
+  // Prefer the exact semantic column. In the December municipal export,
+  // "Código Município IBGE" precedes "Código Escola".
+  const exact = entries.filter((entry) => wanted.includes(entry.key));
+  const matching = exact.length > 0 ? exact : entries.filter((entry) =>
+    wanted.some((candidate) => entry.key.includes(candidate)));
+  const values = [...new Set(matching.map((entry) => entry.value))];
+  if (values.length > 1) throw new Error('Relatório PDDEInfo contém cabeçalhos ambíguos: ' + candidates.join(' / '));
+  return values[0] || null;
 }
 
 function digitsOrNull(value: string | null, length: number): string | null {
@@ -160,13 +169,7 @@ function brazilianDateToIso(value: string): string {
   return isoDateSchema.parse(`${match[3]}-${match[2]}-${match[1]}`);
 }
 
-export function normalizeAttendanceRow(row: Record<string, string>): PddeInfoAttendanceObservation {
-  if (
-    !valueByHeader(row, ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento'])
-    && Object.keys(row).some((key) => canonicalHeader(key) === 'DATA DE LIBERACAO')
-  ) {
-    throw new Error('Atendimento PDDEInfo: fonte informa Data de Liberação, mas não demonstra Data da Ordem de Pagamento; evidência de ordem não promovida.');
-  }
+function normalizeAttendanceFacts(row: Record<string, string>): Omit<PddeInfoAttendanceObservation,'paymentOrderDate'> {
   const fiscalYear = Number(requiredByHeader(row, ['Ano']));
   if (fiscalYear !== 2026) throw new Error(`Atendimento fora do exercício 2026: ${fiscalYear}.`);
   const costCents = parseBrazilianMoneyCents(requiredByHeader(row, ['Valor Custeio']));
@@ -191,7 +194,34 @@ export function normalizeAttendanceRow(row: Record<string, string>): PddeInfoAtt
     costCents,
     capitalCents,
     totalCents,
+  };
+}
+
+export function normalizeAttendanceRow(row: Record<string, string>): PddeInfoAttendanceObservation {
+  if (
+    !valueByHeader(row, ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento'])
+    && Object.keys(row).some((key) => canonicalHeader(key) === 'DATA DE LIBERACAO')
+  ) {
+    throw new Error('Atendimento PDDEInfo: fonte informa Data de Liberação, mas não demonstra Data da Ordem de Pagamento; evidência de ordem não promovida.');
+  }
+  return {
+    ...normalizeAttendanceFacts(row),
     paymentOrderDate: brazilianDateToIso(requiredByHeader(row, ['Data da Ord. de Pagamento', 'Data da Ord. Pagamento'])),
+  };
+}
+
+export function normalizeAttendanceReleaseRow(row: Record<string, string>): PddeInfoAttendanceReleaseObservation | null {
+  // A similar name or another date column is insufficient.
+  const releaseHeaders = Object.entries(row).filter(([key]) => canonicalHeader(key) === 'DATA DE LIBERACAO');
+  if (releaseHeaders.length === 0) return null;
+  const values = [...new Set(releaseHeaders.map(([,value]) => value.trim()))];
+  if (values.length !== 1) throw new Error('Data de Liberação ambígua.');
+  if (!values[0]) return null;
+  return {
+    ...normalizeAttendanceFacts(row),
+    releaseDate: brazilianDateToIso(values[0]),
+    sourceInstallment: valueByHeader(row, ['Parcela']),
+    sourcePaymentStatus: valueByHeader(row, ['Situação do Pagamento']),
   };
 }
 
