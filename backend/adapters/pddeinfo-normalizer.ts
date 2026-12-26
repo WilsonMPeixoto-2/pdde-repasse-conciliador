@@ -132,7 +132,7 @@ function mapAccountProgram(rawProgram: string): string | null {
   return null;
 }
 
-function mapDestination(rawDestination: string): DestinationMapping | null {
+export function mapDestination(rawDestination: string): DestinationMapping | null {
   const destination = canonicalText(rawDestination);
   if (destination === 'PDDE PDDE BASICO 1 PARCELA') {
     return {

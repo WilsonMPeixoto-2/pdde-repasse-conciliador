@@ -1,3 +1,4 @@
+import { assessAttendanceReleaseCoverage } from './attendance-release-coverage';
 import { assertCurrentFiscalYear } from '../core/fiscal-scope';
 import { canonicalAccount } from '../core/normalization';
 import type { PddeInfoPublicPortfolioResult } from './collect-pddeinfo-public-portfolio';
@@ -67,6 +68,9 @@ export interface HumanFinancialInstallment {
   } | null;
   paymentInformedDate: string | null;
   paymentOrderDate: string | null;
+  releaseDate?: string | null;
+  sigefPaymentDate?: string | null;
+  sigefOrderBank?: string | null;
   account: { bank: string; agency: string; number: string } | null;
   creditEvidence: {
     status: string;
@@ -78,6 +82,7 @@ export interface HumanFinancialInstallment {
 }
 
 export interface HumanFinancialProgram {
+  programCode?: string;
   name: string;
   installments: HumanFinancialInstallment[];
 }
@@ -349,14 +354,19 @@ function schoolPrograms(
   school: FiscalSchoolView,
   publicReports: PddeInfoPublicPortfolioResult,
 ): HumanFinancialProgram[] {
+  const releaseMatches = assessAttendanceReleaseCoverage([school], (publicReports.attendanceReleases ?? []).filter(r=>r.schoolInep===school.school.inep)).matched;
   return school.repasses.map((repasse) => ({
     name: repasse.action,
+    programCode: repasse.programCode,
     installments: repasse.installments.map((installment) => ({
       installment: installment.installment,
       programmedCents: installment.amountProgrammedCents,
       paymentInformedCents: installment.amountPaidInformedCents,
       breakdown: installment.breakdown ? { ...installment.breakdown } : null,
       paymentInformedDate: null,
+      releaseDate: releaseMatches.get(installment)?.releaseDate ?? null,
+      sigefPaymentDate: null,
+      sigefOrderBank: null,
       paymentOrderDate: publicOrderDateFor({
         schoolInep: school.school.inep,
         action: repasse.action,

@@ -79,6 +79,7 @@ export interface PortfolioBalanceObservation extends PddeInfoBalanceObservation 
 
 export interface PddeInfoPublicPortfolioResult {
   attendance: PddeInfoAttendanceObservation[];
+  attendanceReleaseSchemaObserved?: boolean;
   attendanceReleases?: Array<PddeInfoAttendanceReleaseObservation & {sourceUrl:string;queriedAt:string}>;
   accounting: PddeInfoAccountingObservation[];
   registrations: PddeInfoRegistrationObservation[];
@@ -168,6 +169,7 @@ export async function collectPddeInfoPublicPortfolio(
   const browserFallback = options.browserFallback ?? true;
   const balanceMode = options.balanceMode ?? 'LATEST';
   const attendance: PddeInfoAttendanceObservation[] = [];
+  let attendanceReleaseSchemaObserved = false;
   const attendanceReleases: NonNullable<PddeInfoPublicPortfolioResult['attendanceReleases']> = [];
   const accounting: PddeInfoAccountingObservation[] = [];
   const registrations: PddeInfoRegistrationObservation[] = [];
@@ -186,9 +188,9 @@ export async function collectPddeInfoPublicPortfolio(
   }
   function preserveAttendanceRelease(row: Record<string,string>, report: PddeInfoPublicReportResult, expectedInep?: string): void {
     const observation = normalizeAttendanceReleaseRow(row);
-    if (!observation || !uniqueIneps.has(observation.schoolInep)) return;
+    if (!observation || !uniqueIneps.has(observation.schoolInep)) return observation;
     verifySchool(observation.schoolInep, observation.uexCnpj, expectedInep);
-    attendanceReleases.push({...observation,sourceUrl:report.sourceUrl,queriedAt:report.queriedAt});
+    attendanceReleases.push({...observation,sourceUrl:report.sourceUrl,queriedAt:report.queriedAt}); return observation;
   }
 
   if (fetchBulkAttendance) {
@@ -202,11 +204,13 @@ export async function collectPddeInfoPublicPortfolio(
       });
       options.signal?.throwIfAborted();
       artifacts.push(artifact(report, {}));
+      if (report.headers.some(k=>k.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()==="DATA DE LIBERACAO")) attendanceReleaseSchemaObserved = true;
       const bulkErrors = new Set<string>();
       const bulkOrders: PddeInfoAttendanceObservation[] = [];
       for (const row of report.rows) {
         try {
-          preserveAttendanceRelease(row, report);
+          const release = preserveAttendanceRelease(row, report);
+          if (release) { attendanceReleaseSchemaObserved = true; if (uniqueIneps.has(release.schoolInep)) attendanceCoveredIneps.add(release.schoolInep); if (!Object.keys(row).some(k => /Data da Ord\./i.test(k))) continue; }
           const normalized = normalizeAttendanceRow(row);
           if (!uniqueIneps.has(normalized.schoolInep)) continue;
           verifySchool(normalized.schoolInep, normalized.uexCnpj);
@@ -243,11 +247,13 @@ export async function collectPddeInfoPublicPortfolio(
     signal?.throwIfAborted();
     artifacts.push(artifact(report, { schoolInep: school.inep }));
     if (kind === 'ATTENDANCE') {
+      if (report.headers.some(k=>k.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase()==="DATA DE LIBERACAO")) attendanceReleaseSchemaObserved = true;
       const errors = new Set<string>();
       const orders: PddeInfoAttendanceObservation[] = [];
       for (const row of report.rows) {
         try {
-          preserveAttendanceRelease(row, report, school.inep);
+          const release = preserveAttendanceRelease(row, report, school.inep);
+          if (release) { attendanceReleaseSchemaObserved = true; attendanceCoveredIneps.add(release.schoolInep); if (!Object.keys(row).some(k => /Data da Ord\./i.test(k))) continue; }
           const normalized = normalizeAttendanceRow(row);
           verifySchool(normalized.schoolInep, normalized.uexCnpj, school.inep);
           orders.push(normalized);
@@ -401,7 +407,7 @@ export async function collectPddeInfoPublicPortfolio(
   options.signal?.throwIfAborted();
   return {
     attendance,
-    ...(attendanceReleases.length > 0 ? { attendanceReleases: attendanceReleases.sort((a,b)=>a.schoolInep.localeCompare(b.schoolInep)||a.destination.localeCompare(b.destination)||a.releaseDate.localeCompare(b.releaseDate)||a.sourceUrl.localeCompare(b.sourceUrl)) } : {}),
+    ...(attendanceReleaseSchemaObserved ? { attendanceReleaseSchemaObserved, attendanceReleases: attendanceReleases.sort((a,b)=>a.schoolInep.localeCompare(b.schoolInep)||a.destination.localeCompare(b.destination)||a.releaseDate.localeCompare(b.releaseDate)||a.sourceUrl.localeCompare(b.sourceUrl)) } : {}),
     accounting,
     registrations,
     accountOpenings,

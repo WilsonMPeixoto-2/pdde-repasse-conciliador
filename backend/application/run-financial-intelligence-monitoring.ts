@@ -1,3 +1,4 @@
+import { assessAttendanceReleaseCoverage } from './attendance-release-coverage';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -37,6 +38,8 @@ export interface RunFinancialIntelligenceMonitoringResult extends Omit<RunMonito
   raw: RunMonitoringResult['raw'] & {
     accountRecoveries: SigefReleaseAccountRecovery[];
     publicReports: Omit<PddeInfoPublicPortfolioResult, 'artifacts'>;
+    attendanceReleaseCoverage?: ReturnType<typeof assessAttendanceReleaseCoverage>['summary'] | null;
+    attendanceOrderCoverage?: {expectedPaidRecords:number;explicitOrderDates:number};
   };
   human: ReturnType<typeof buildHumanFinancialView>;
   paths: RunMonitoringResult['paths'] & {
@@ -241,13 +244,16 @@ function annotateRecoveredAccounts(
     if (!evidence) continue;
     const school = human.schools.find((item) => item.school.inep === recovery.schoolInep);
     if (!school) continue;
-    const program = school.programs.find((item) => item.name === recovery.action);
+    const programs = school.programs.filter(item=>item.name===recovery.action && (!item.programCode || item.programCode===recovery.programCode));
+    if(programs.length!==1 || school.school.cnpj.replace(/\D/g,"")!==recovery.schoolCnpj.replace(/\D/g,"")) continue;
+    const program = programs[0];
     if (!program) continue;
-    const installment = program.installments.find((item) => (
+    const installments = program.installments.filter((item) => (
       item.installment === recovery.installment
       && item.paymentInformedCents === recovery.amountCents
     ));
-    if (!installment) continue;
+    if (installments.length !== 1) continue;
+    const installment = installments[0];
     if (
       recovery.paymentDate
       && (recovery.status === 'RECOVERED' || recovery.status === 'CONFIRMED')
@@ -329,9 +335,12 @@ export async function runFinancialIntelligenceMonitoring(
       ...(financialSnapshotStore ? { store: financialSnapshotStore } : {}),
     });
     const { artifacts: _artifacts, ...publicReports } = reports;
+    const releaseCoverage = reports.attendanceReleaseSchemaObserved || reports.attendanceReleases !== undefined
+      ? assessAttendanceReleaseCoverage(base.fiscal.schools, reports.attendanceReleases ?? []).summary : null;
     const raw = {
       ...base.raw,
       publicReports,
+      attendanceReleaseCoverage: releaseCoverage,
       financialSnapshots: snapshots,
     };
     const human = buildHumanFinancialView({
@@ -339,14 +348,18 @@ export async function runFinancialIntelligenceMonitoring(
       publicReports: reports,
     });
     annotateRecoveredAccounts(human, base.raw.accountRecoveries);
+    const paidInstallments = human.schools.flatMap(s=>s.programs.flatMap(p=>p.installments)).filter(i=>i.paymentInformedCents>0);
+    const attendanceOrderCoverage = {expectedPaidRecords:paidInstallments.length,explicitOrderDates:paidInstallments.filter(i=>i.paymentOrderDate!==null).length};
+    Object.assign(raw,{attendanceOrderCoverage});
     const blockingReportFailures = reports.failures.filter((failure) => (
       failure.kind === 'ATTENDANCE'
+      || (failure.kind === 'ATTENDANCE_BULK' && releaseCoverage !== null)
       || failure.kind === 'ACCOUNTING'
       || failure.kind === 'BALANCE'
       || failure.kind === 'BALANCE_MONTH_DISCOVERY'
       || failure.kind === 'BALANCE_IDENTITY'
     ));
-    const status: 'COMPLETE' | 'PARTIAL' = base.status === 'COMPLETE' && blockingReportFailures.length === 0
+    const status: 'COMPLETE' | 'PARTIAL' = base.status === 'COMPLETE' && blockingReportFailures.length === 0 && (releaseCoverage?.complete ?? true)
       ? 'COMPLETE'
       : 'PARTIAL';
 

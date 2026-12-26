@@ -141,6 +141,8 @@ export function SchoolContent({ school }: { school: HumanSchool }) {
                                     ? `Pagamento informado ${formatDate(installment.paymentInformedDate)}`
                                     : 'Pagamento informado no PDDEInfo'
                                   : 'Pagamento ainda não informado'}
+                                {installment.releaseDate ? ` · Liberação PDDEInfo ${formatDate(installment.releaseDate)}` : ""}
+                                {installment.sigefOrderBank ? ` · OB SIGEF ${installment.sigefOrderBank}` : ""}
                                 {installment.paymentOrderDate ? ` · Ordem FNDE ${formatDate(installment.paymentOrderDate)}` : ''}
                               </div>
                               {creditLocated ? <div className="installment-row__date">Crédito compatível localizado {installment.creditEvidence.date ? `em ${formatDate(installment.creditEvidence.date)}` : ''}</div> : null}

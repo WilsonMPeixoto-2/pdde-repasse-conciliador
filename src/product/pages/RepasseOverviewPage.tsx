@@ -31,7 +31,7 @@ export function RepasseOverviewPage() {
         <div className="section-heading"><div><div className="eyebrow">Por parcela</div><h2 id="repasse-table-title">{rows.length} registros de repasse</h2></div><p>Pagamento informado continua distinto de crédito compatível localizado.</p></div>
         <div className="data-table-shell">
           <table className="data-table">
-            <thead><tr><th>Escola</th><th>Programa / ação</th><th>Parcela</th><th>Programado custeio</th><th>Programado capital</th><th>Ajuste custeio</th><th>Ajuste capital</th><th>Programado final</th><th>Pago custeio</th><th>Pago capital</th><th>Pagamento informado</th><th>Data pagamento</th><th>Ordem FNDE</th><th>Conta</th><th>Crédito compatível</th></tr></thead>
+            <thead><tr><th>Escola</th><th>Programa / ação</th><th>Parcela</th><th>Programado custeio</th><th>Programado capital</th><th>Ajuste custeio</th><th>Ajuste capital</th><th>Programado final</th><th>Pago custeio</th><th>Pago capital</th><th>Pagamento informado</th><th>Liberação PDDEInfo</th><th>Pagamento SIGEF</th><th>OB SIGEF</th><th>Data da ordem PDDEInfo</th><th>Conta</th><th>Crédito compatível</th></tr></thead>
             <tbody>{rows.map(({ school, program, installment }, index) => {
               const b = installment.breakdown;
               return <tr key={`${school.school.inep}-${program.name}-${installment.installment ?? 'repasse'}-${index}`}>
@@ -40,7 +40,7 @@ export function RepasseOverviewPage() {
                 <td>{formatMoney(b?.programmedCusteioCents ?? null)}</td><td>{formatMoney(b?.programmedCapitalCents ?? null)}</td>
                 <td>{formatMoney(b?.adjustmentCusteioCents ?? null)}</td><td>{formatMoney(b?.adjustmentCapitalCents ?? null)}</td>
                 <td>{formatMoney(installment.programmedCents)}</td><td>{formatMoney(b?.paidCusteioCents ?? null)}</td><td>{formatMoney(b?.paidCapitalCents ?? null)}</td>
-                <td>{formatMoney(installment.paymentInformedCents)}</td><td>{formatDate(installment.paymentInformedDate)}</td><td>{formatDate(installment.paymentOrderDate)}</td>
+                <td>{formatMoney(installment.paymentInformedCents)}</td><td>{formatDate(installment.releaseDate ?? null)}</td><td>{formatDate(installment.sigefPaymentDate ?? installment.paymentInformedDate)}</td><td>{installment.sigefOrderBank ?? "—"}</td><td>{formatDate(installment.paymentOrderDate)}</td>
                 <td>{installment.account ? `Banco ${installment.account.bank} · Ag. ${installment.account.agency} · ${installment.account.number}` : '—'}</td>
                 <td><strong>{installment.creditEvidence.status}</strong><small>{installment.creditEvidence.date ? `${formatDate(installment.creditEvidence.date)} · ${formatMoney(installment.creditEvidence.amountCents)}` : ''}</small></td>
               </tr>;

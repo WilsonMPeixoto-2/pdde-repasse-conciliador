@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { mapAttendanceDestination } from '../backend/application/attendance-release-coverage';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -7,9 +8,12 @@ import { gunzipSync } from 'node:zlib';
 import { fetchPddeInfoBulkAttendanceReport } from '../backend/adapters/pddeinfo-public-reports';
 import {
   normalizeAttendanceRow,
+  normalizeAttendanceReleaseRow,
+  type PddeInfoAttendanceReleaseObservation,
   type PddeInfoAttendanceObservation,
 } from '../backend/adapters/pddeinfo-public-report-normalizer';
 
+type AttendanceObservation = PddeInfoAttendanceObservation | PddeInfoAttendanceReleaseObservation;
 interface PortfolioSchool {
   inep: string;
   sme: string;
@@ -22,6 +26,8 @@ interface PublishedInstallment {
   paymentInformedCents?: number | null;
   paymentInformedDate?: string | null;
   paymentOrderDate?: string | null;
+  releaseDate?: string | null;
+  breakdown?: {paidCusteioCents?:number|null;paidCapitalCents?:number|null}|null;
 }
 
 interface PublishedSchool {
@@ -29,9 +35,11 @@ interface PublishedSchool {
     inep?: string;
     sme?: string;
     name?: string;
+    cnpj?: string;
   };
   programs?: Array<{
     name?: string | null;
+    programCode?: string;
     installments?: PublishedInstallment[];
   }>;
 }
@@ -61,8 +69,10 @@ export interface AttendanceSentinelDelta {
   programName: string;
   destination: string;
   totalCents: number;
-  paymentOrderDate: string;
-  reason: 'NEW_OR_CHANGED_PAYMENT_ORDER';
+  paymentOrderDate: string | null;
+  releaseDate?: string | null;
+  breakdown?: {paidCusteioCents?:number|null;paidCapitalCents?:number|null}|null;
+  reason: 'NEW_OR_CHANGED_PAYMENT_ORDER' | 'NEW_OR_CHANGED_RELEASE';
 }
 
 export interface AttendanceSentinelResult {
@@ -90,29 +100,21 @@ function normalized(value: unknown): string {
     .toUpperCase();
 }
 
-function publishedFacts(snapshot: PublishedSnapshot, inep: string): PublishedInstallment[] {
-  const school = snapshot.schools?.[inep];
-  if (!school) return [];
-  return (school.programs ?? []).flatMap((program) => program.installments ?? []);
+function observationKnown(observation: AttendanceObservation, snapshot: PublishedSnapshot): boolean {
+  const school = snapshot.schools?.[observation.schoolInep];
+  const mapping = mapAttendanceDestination(observation);
+  if(!school || !mapping) return false;
+  const current = 'releaseDate' in observation;
+  if(current && String(school.school?.cnpj??'').replace(/\D/g,'')!==observation.uexCnpj) return false;
+  const facts=(school.programs??[]).filter(p=>normalized(p.name)===normalized(mapping.actionName)
+    && (!p.programCode || p.programCode===mapping.programCode)).flatMap(p=>p.installments??[]);
+  const matches=facts.filter(f=>f.installment===mapping.installmentLabel && f.paymentInformedCents===observation.totalCents
+    && (current ? f.releaseDate===observation.releaseDate && f.breakdown?.paidCusteioCents===observation.costCents && f.breakdown?.paidCapitalCents===observation.capitalCents
+    : f.paymentOrderDate===observation.paymentOrderDate));
+  return matches.length===1;
 }
-
-function observationKnown(
-  observation: PddeInfoAttendanceObservation,
-  snapshot: PublishedSnapshot,
-): boolean {
-  const facts = publishedFacts(snapshot, observation.schoolInep);
-  return facts.some((fact) => {
-    const amountKnown = Number(fact.paymentInformedCents ?? 0) === observation.totalCents;
-    const dateKnown = (
-      fact.paymentOrderDate === observation.paymentOrderDate
-      || fact.paymentInformedDate === observation.paymentOrderDate
-    );
-    return amountKnown && dateKnown;
-  });
-}
-
 export function compareAttendanceWithSnapshot(
-  observations: readonly PddeInfoAttendanceObservation[],
+  observations: readonly AttendanceObservation[],
   schools: readonly PortfolioSchool[],
   snapshot: PublishedSnapshot,
 ): AttendanceSentinelDelta[] {
@@ -129,12 +131,13 @@ export function compareAttendanceWithSnapshot(
         programName: observation.programName,
         destination: observation.destination,
         totalCents: observation.totalCents,
-        paymentOrderDate: observation.paymentOrderDate,
-        reason: 'NEW_OR_CHANGED_PAYMENT_ORDER' as const,
+        paymentOrderDate: 'paymentOrderDate' in observation ? observation.paymentOrderDate : null,
+        ...('releaseDate' in observation ? {releaseDate:observation.releaseDate} : {}),
+        reason: 'releaseDate' in observation ? 'NEW_OR_CHANGED_RELEASE' as const : 'NEW_OR_CHANGED_PAYMENT_ORDER' as const,
       };
     })
     .sort((left, right) => (
-      left.paymentOrderDate.localeCompare(right.paymentOrderDate)
+      (left.releaseDate ?? left.paymentOrderDate ?? "").localeCompare(right.releaseDate ?? right.paymentOrderDate ?? "")
       || left.inep.localeCompare(right.inep)
       || normalized(left.destination).localeCompare(normalized(right.destination), 'pt-BR')
     ));
@@ -206,7 +209,7 @@ async function fetchPddeInfoPlatformVersion(): Promise<string | null> {
 async function collectAttendance(
   schools: readonly PortfolioSchool[],
 ): Promise<{
-  observations: PddeInfoAttendanceObservation[];
+  observations: AttendanceObservation[];
   sourceUrl: string;
   responseBytes: number;
 }> {
@@ -226,11 +229,11 @@ async function collectAttendance(
   }
   const schoolIneps = new Set(schools.map((school) => school.inep));
   const observations = report.rows
-    .map((row) => normalizeAttendanceRow(row))
+    .map((row) => normalizeAttendanceReleaseRow(row) ?? normalizeAttendanceRow(row))
     .filter((row) => schoolIneps.has(row.schoolInep))
     .sort((left, right) => (
       left.schoolInep.localeCompare(right.schoolInep)
-      || left.paymentOrderDate.localeCompare(right.paymentOrderDate)
+      || ("releaseDate" in left ? left.releaseDate : left.paymentOrderDate).localeCompare("releaseDate" in right ? right.releaseDate : right.paymentOrderDate)
       || normalized(left.destination).localeCompare(normalized(right.destination), 'pt-BR')
     ));
 

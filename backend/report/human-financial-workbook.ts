@@ -338,13 +338,13 @@ function buildUnits(workbook: ExcelJS.Workbook, view: HumanFinancialPortfolioVie
 
 function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfolioView): void {
   const sheet = workbook.addWorksheet('Repasses', { views: [{ state: 'frozen', ySplit: 3 }] });
-  title(sheet, 'Repasses, custeio e capital · PDDE 2026', 25);
-  subtitle(sheet, 'Programação, ajustes, pagamento informado, ordem FNDE e evidência de crédito permanecem separados por programa e parcela.', 25);
+  title(sheet, 'Repasses, custeio e capital · PDDE 2026', 27);
+  subtitle(sheet, 'Programação, ajustes, pagamento informado, ordem FNDE e evidência de crédito permanecem separados por programa e parcela.', 27);
   header(sheet.addRow([
     'SME', 'Unidade escolar', 'INEP', 'UEx', 'CNPJ', 'Programa / ação', 'Parcela',
     'Programado Custeio', 'Programado Capital', 'Ajuste Custeio', 'Ajuste Capital', 'Programado Final',
-    'Pago Custeio', 'Pago Capital', 'Pagamento Informado', 'Data do pagamento', 'Ordem FNDE',
-    'Banco', 'Agência', 'Conta', 'Situação do crédito', 'Data do crédito', 'Valor do crédito', 'Documento do crédito', 'Observação',
+    'Pago Custeio', 'Pago Capital', 'Pagamento Informado', 'Pagamento SIGEF', 'Data da ordem PDDEInfo',
+    'Banco', 'Agência', 'Conta', 'Situação do crédito', 'Data do crédito', 'Valor do crédito', 'Documento do crédito', 'Observação', 'Liberação PDDEInfo', 'OB SIGEF',
   ]));
   for (const school of view.schools) {
     for (const program of school.programs) {
@@ -361,14 +361,14 @@ function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfoli
           safeText(installment.account?.bank ?? ''), safeText(installment.account?.agency ?? ''), safeText(installment.account?.number ?? ''),
           safeText(installment.creditEvidence.status), brDate(installment.creditEvidence.date),
           reais(installment.creditEvidence.amountCents), safeText(installment.creditEvidence.document ?? ''),
-          safeText(installment.note ?? ''),
+          safeText(installment.note ?? ''), brDate(installment.releaseDate ?? null), safeText(installment.sigefOrderBank ?? ''),
         ]);
       }
     }
   }
   moneyColumns(sheet, [8, 9, 10, 11, 12, 13, 14, 15, 23]);
   formatData(sheet);
-  for (const index of [1, 3, 5, 18, 19, 20, 24]) sheet.getColumn(index).numFmt = '@';
+  for (const index of [1, 3, 5, 18, 19, 20, 24, 27]) sheet.getColumn(index).numFmt = '@';
   for (let rowNumber = 4; rowNumber <= sheet.rowCount; rowNumber += 1) {
     const paidCell = sheet.getCell(rowNumber, 15);
     paidCell.font = { bold: true, color: { argb: PAID_GREEN }, size: 10 };
@@ -380,7 +380,7 @@ function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfoli
     { width: 12 }, { width: 36 }, { width: 13 }, { width: 34 }, { width: 18 }, { width: 32 }, { width: 16 },
     { width: 18 }, { width: 18 }, { width: 16 }, { width: 16 }, { width: 18 },
     { width: 16 }, { width: 16 }, { width: 20 }, { width: 17 }, { width: 15 },
-    { width: 10 }, { width: 12 }, { width: 18 }, { width: 28 }, { width: 16 }, { width: 18 }, { width: 22 }, { width: 42 },
+    { width: 10 }, { width: 12 }, { width: 18 }, { width: 28 }, { width: 16 }, { width: 18 }, { width: 22 }, { width: 42 }, { width: 18 }, { width: 18 },
   ];
   sheet.autoFilter = { from: 'A3', to: 'Y3' };
 }

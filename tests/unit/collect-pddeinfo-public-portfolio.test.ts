@@ -359,7 +359,7 @@ it('simula 163 escolas e 11 competências com 2.608 tarefas e falhas controladas
   }
   expect(result.attendance).toEqual([]);expect(result.balances).toEqual([]);
 });
-it('guarda as duas liberações explícitas e conserva falha de cobertura da ordem',async()=>{
+it('guarda liberações explícitas sem duplicar a consulta nem inventar ordem',async()=>{
   const releases = ['33069247','33069433'].map((inep,index)=>{
     const {'Data da Ord. de Pagamento':_unused,...rest}=attendanceRow(inep);
     return {...rest,'Código Município IBGE':'3304557','Data de Liberação':index===0?'04/08/2026':'16/09/2026',Parcela:'1','Situação do Pagamento':'Pago'};
@@ -371,9 +371,9 @@ it('guarda as duas liberações explícitas e conserva falha de cobertura da ord
   const result=await collectPddeInfoPublicPortfolio({schools,fiscalYear:2026,fetchReport,fetchBulkAttendance:async()=>report('ATTENDANCE',releases),discoverBalanceMonths:async()=>[]});
   expect(result.attendance).toHaveLength(0);
   expect(result.attendanceReleases?.map(x=>[x.schoolInep,x.releaseDate])).toEqual(expect.arrayContaining([['33069247','2026-08-04'],['33069433','2026-09-16']]));
-  expect(result.attendanceReleases).toHaveLength(4); // bulk + individual source, provenance preserved
-  expect(result.failures.filter(x=>x.kind==='ATTENDANCE')).toHaveLength(2);
-  expect(result.failures.filter(x=>x.kind==='ATTENDANCE_BULK')).toHaveLength(1);
+  expect(result.attendanceReleases).toHaveLength(2); // authoritative bulk, no duplicate individual requery
+  expect(result.failures.filter(x=>x.kind==='ATTENDANCE')).toHaveLength(0);
+  expect(result.failures.filter(x=>x.kind==='ATTENDANCE_BULK')).toHaveLength(0);
 });
 it('recusa saldo de outro CNPJ e não atribui cadastros de outro INEP',async()=>{
   const fetchReport:PublicPortfolioFetchReport=async({filter})=>{
