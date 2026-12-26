@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import { loadHtml } from './html-query';
 import ExcelJS from 'exceljs';
 import { z } from 'zod';
@@ -219,11 +220,40 @@ function parseGovbrReportCards(
       if (kind === 'ATTENDANCE') record['Nome Escola'] = title;
       if (kind === 'REGISTRATION') record.Escola = title;
     }
-    $(card).find('.govbr-report-card-item').each((_itemIndex, item) => {
-      const label = cleanText($(item).find('.label').first().text());
-      const value = cleanText($(item).find('.value').first().text());
-      if (label) record[label] = value;
-    });
+    function readItems(container: ReturnType<typeof $>, row: Record<string, string>): void {
+      container.find('.govbr-report-card-item').each((_itemIndex, item) => {
+        const label = cleanText($(item).find('.label').first().text());
+        const value = cleanText($(item).find('.value').first().text());
+        if (!label) return;
+        if (Object.hasOwn(row, label) && row[label] !== value) {
+          throw new PddeInfoPublicReportSourceError('Conflicting repeated field in a GOV.BR report card: ' + label);
+        }
+        row[label] = value;
+      });
+    }
+    // Balance cards group multiple bank accounts under the same UEx. Read the
+    // CNPJ from the source subtitle, not from the request filter; never collapse
+    // account blocks into a single row or infer missing identity.
+    const accounts = $(card).find('.consulta-saldo-conta');
+    if (kind === 'BALANCE' && accounts.length > 0) {
+      const identities: string[] = [];
+      $(card).find('.govbr-card-subtitle > span').each((_index, span) => {
+        const label = cleanText($(span).find('strong').first().text());
+        if (canonicalReportHeader(label) !== 'CNPJ') return;
+        const raw = cleanText($(span).text()).replace(/^CNPJ:\s*/i, '');
+        if (/^\d{14}$/.test(raw)) identities.push(raw);
+      });
+      if (identities.length !== 1) {
+        throw new PddeInfoPublicReportSourceError('Missing or ambiguous CNPJ in balance card subtitle.');
+      }
+      accounts.each((_index, account) => {
+        const row = { ...record, CNPJ: identities[0] };
+        readItems($(account), row);
+        rows.push(row);
+      });
+      return;
+    }
+    readItems($(card), record);
     if (Object.keys(record).length > 0) rows.push(record);
   });
   const headers = [...new Set(rows.flatMap((row) => Object.keys(row)))];
@@ -436,14 +466,44 @@ export function parsePddeInfoPublicReport(
   return { kind, headers, rows };
 }
 
+// Official reports observed on 25/12/2026 have a legacy Latin-1 shell but
+// UTF-8 report cards. Decode only a structurally located, complete card when
+// its original bytes are strictly valid UTF-8; leave the shell and legacy cards
+// unchanged. The byte offsets come from a one-code-unit-per-byte decode.
 function decodeHtml(bytes: Buffer, contentType: string | null): string {
   const charset = contentType?.match(/charset\s*=\s*["']?([^;"'\s]+)/i)?.[1]?.toLowerCase();
   if (charset === 'utf-8' || charset === 'utf8') return bytes.toString('utf8');
-  try {
-    return new TextDecoder('windows-1252').decode(bytes);
-  } catch {
-    return bytes.toString('latin1');
+  const legacy = new TextDecoder('windows-1252').decode(bytes);
+  if (!legacy.includes('govbr-report-card')) return legacy;
+  const pending: DefaultTreeAdapterTypes.Node[] = [parse(legacy, { sourceCodeLocationInfo: true })];
+  const cards: Array<{ start: number; end: number; text: string }> = [];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if ('attrs' in node && node.attrs.some((attr) =>
+      attr.name === 'class' && attr.value.split(/\s+/).includes('govbr-report-card'))) {
+      const loc = node.sourceCodeLocation;
+      if (loc?.startTag && loc.endTag) {
+        const { startOffset: start, endOffset: end } = loc;
+        if (start >= 0 && end > start && end <= bytes.length) {
+          try {
+            const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(start, end));
+            if (text !== legacy.slice(start, end)) cards.push({ start, end, text });
+          } catch { /* A genuine legacy card retains the declared decoding. */ }
+        }
+      }
+      continue;
+    }
+    if ('childNodes' in node) pending.push(...node.childNodes);
   }
+  let cursor = 0;
+  const parts: string[] = [];
+  for (const card of cards.sort((left, right) => left.start - right.start)) {
+    if (card.start < cursor) return legacy;
+    parts.push(legacy.slice(cursor, card.start), card.text);
+    cursor = card.end;
+  }
+  parts.push(legacy.slice(cursor));
+  return parts.join('');
 }
 
 function coverageThrough(filter: z.output<typeof reportFilterSchema>): string | null {

@@ -246,3 +246,14 @@ describe('destinação nominal atual de Qualidade', () => {
     await expect(normalize([{...school, finance: [{...school.finance[2],destinacao}]}])).rejects.toThrow(/destinação financeira não mapeada/);
   });
 });
+
+
+test('destinação Conectada 2024 não se confunde com 2026 e não confirma pagamento', async () => {
+  const previous = {...school.finance[2], destinacao:'PDDE QUALIDADE / Educação Conectada 2024 - P1'};
+  const result = await normalize([{...school,finance:[school.finance[2],previous]}]);
+  expect(result?.payments).toEqual([
+    expect.objectContaining({actionCode:'EDUCACAO_CONECTADA',amountPaidCents:0}),
+    expect.objectContaining({actionCode:'EDUCACAO_CONECTADA_2024',actionName:'Educação Conectada (destinação 2024)',amountPaidCents:0,installmentCode:'P1'}),
+  ]);
+  await expect(normalize([{...school,finance:[{...previous,pagoCusteio:'1.000,00',pagoTotal:'1.000,00'}]}])).rejects.toThrow(/identificar exercício/);
+});

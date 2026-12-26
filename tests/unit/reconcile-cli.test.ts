@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import {
   evidenceStorePathFromArguments,
@@ -37,7 +38,7 @@ describe('argumentos do conciliador', () => {
       '--year', '2026',
       '--requested-through', '2026-08-12',
     ]);
-    expect(evidenceStorePathFromArguments(parsed)).toBe('/workspace/evidence/events.jsonl');
+    expect(evidenceStorePathFromArguments(parsed)).toBe(resolve('/workspace/evidence/events.jsonl'));
   });
 
   test('aceita evidence store explícito para entradas fora do layout padrão', () => {
@@ -45,7 +46,7 @@ describe('argumentos do conciliador', () => {
       ...requiredArguments,
       '--evidence-store', '/auditoria/pdde-events.jsonl',
     ]);
-    expect(evidenceStorePathFromArguments(parsed)).toBe('/auditoria/pdde-events.jsonl');
+    expect(evidenceStorePathFromArguments(parsed)).toBe(resolve('/auditoria/pdde-events.jsonl'));
     expect(optionsFromArguments(parsed)).not.toHaveProperty('evidenceStorePath');
   });
 

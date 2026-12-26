@@ -172,16 +172,31 @@ function mapDestination(rawDestination: string): DestinationMapping | null {
       actionName: 'Escola e Comunidade', installmentCode: explicitP1 ? 'P1' : null, installmentLabel: explicitP1 ? 'P1' : null,
     };
   }
-  if (destination === 'PDDE QUALIDADE ESCOLA DAS ADOLESCENCIAS 2026') {
+  if (destination === 'PDDE QUALIDADE ESCOLA DAS ADOLESCENCIAS 2026' || destination === 'PDDE QUALIDADE ESCOLA DAS ADOLESCENCIAS 2026 P1') {
+    const explicitP1 = destination.endsWith(' P1');
     return {
       programCode: '0B', programName: 'PDDE Qualidade', actionCode: 'ESCOLA_DAS_ADOLESCENCIAS',
-      actionName: 'Escola das Adolescências', installmentCode: null, installmentLabel: null,
+      actionName: 'Escola das Adolescências', installmentCode: explicitP1 ? 'P1' : null, installmentLabel: explicitP1 ? 'P1' : null,
     };
   }
   if (/^PDDE QUALIDADE CANTINHO DA LEITURA ?2026$/.test(destination)) {
     return {
       programCode: '0B', programName: 'PDDE Qualidade', actionCode: 'CANTINHO_DA_LEITURA',
       actionName: 'Cantinho da Leitura', installmentCode: null, installmentLabel: null,
+    };
+  }
+  // The official 2026 consultation includes an unpaid destination labelled 2024.
+  // Keep its year and identity visible, distinct from the 2026 action.
+  if (destination === 'PDDE QUALIDADE EDUCACAO CONECTADA 2024 P1') {
+    return {
+      programCode: '0B', programName: 'PDDE Qualidade', actionCode: 'EDUCACAO_CONECTADA_2024',
+      actionName: 'Educação Conectada (destinação 2024)', installmentCode: 'P1', installmentLabel: 'P1',
+    };
+  }
+  if (destination === 'PDDE EQUIDADE PDDE DIVERSIDADES EDUCACAO ESPECIAL 2026 P1') {
+    return {
+      programCode: '0A', programName: 'PDDE Equidade', actionCode: 'PDDE_DIVERSIDADES_EDUCACAO_ESPECIAL',
+      actionName: 'PDDE Diversidades — Educação Especial', installmentCode: 'P1', installmentLabel: 'P1',
     };
   }
   if (destination === 'PDDE EQUIDADE PDDE SRM 2026') {
@@ -318,6 +333,9 @@ export function normalizePddeInfoSchools(
         continue;
       }
       const amounts = validateFinancialComponents(finance, school);
+      if (mapping.actionCode === 'EDUCACAO_CONECTADA_2024' && (amounts.amountPaidCents > 0 || finance.data.trim())) {
+        throw new Error('Destinação Educação Conectada 2024 com pagamento: identificar exercício e ordem antes de conciliar.');
+      }
       const account = accountSelection.uniqueByProgram.get(mapping.programCode);
       if (!account && !accountSelection.presentPrograms.has(mapping.programCode)) {
         missingAccounts.add(`${school.inep}:${mapping.programCode}`);

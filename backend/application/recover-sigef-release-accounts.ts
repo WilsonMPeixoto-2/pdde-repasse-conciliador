@@ -42,21 +42,23 @@ async function mapConcurrent<T,R>(items: readonly T[], concurrency: number, work
 function actionCode(programCode: string, action: string): string | null {
   const text = canonicalText(action);
   if (programCode === '02') { if (text.includes('PRIMEIRA INFANCIA')) return 'PDDE_PRIMEIRA_INFANCIA'; if (text.includes('PDDE BASICO') || text.includes('MANUTENCAO ESCOLAR')) return 'PDDE_BASICO'; }
-  if (programCode === '0B') { if (text.includes('EDUCACAO CONECTADA')) return 'EDUCACAO_CONECTADA'; if (text.includes('ESCOLA E COMUNIDADE')) return 'ESCOLA_E_COMUNIDADE'; if (text.includes('ESCOLA DAS ADOLESCENCIAS')) return 'ESCOLA_DAS_ADOLESCENCIAS'; if (text.includes('CANTINHO DA LEITURA')) return 'CANTINHO_DA_LEITURA'; }
+  if (programCode === '0B') { if (text === 'EDUCACAO CONECTADA DESTINACAO 2024') return 'EDUCACAO_CONECTADA_2024'; if (text.includes('EDUCACAO CONECTADA')) return 'EDUCACAO_CONECTADA'; if (text.includes('ESCOLA E COMUNIDADE')) return 'ESCOLA_E_COMUNIDADE'; if (text.includes('ESCOLA DAS ADOLESCENCIAS')) return 'ESCOLA_DAS_ADOLESCENCIAS'; if (text.includes('CANTINHO DA LEITURA')) return 'CANTINHO_DA_LEITURA'; }
+  if (programCode === '0A' && text === 'PDDE DIVERSIDADES EDUCACAO ESPECIAL') return 'PDDE_DIVERSIDADES_EDUCACAO_ESPECIAL';
   if (programCode === '0A' && (text.includes('PDDE SRM') || text.includes('SALA DE RECURSOS'))) return 'PDDE_SRM';
   if (programCode === 'Z9' && text.includes('EDUCACAO INTEGRAL')) return 'PDDE_EDUCACAO_INTEGRAL'; return null;
 }
 function installmentCode(value: string | null): string | null { const text = canonicalText(value ?? ''); if (/\bP1\b/.test(text)) return 'P1'; if (/\bP2\b/.test(text)) return 'P2'; if (/\b(?:1|PRIMEIRA) PARC(?:ELA)?\b/.test(text)) return '1'; if (/\b(?:2|SEGUNDA) PARC(?:ELA)?\b/.test(text)) return '2'; return null; }
 // As consultas oficiais de 25/12/2026 demonstraram a grafia nominal P1
-// no PDDEInfo e a parcela numérica 1 no SIGEF apenas nestas duas ações.
+// no PDDEInfo e a parcela numérica 1 no SIGEF nestas ações verificadas.
 // Não normalizar os códigos brutos nem tornar equivalentes outras parcelas.
-function isObservedQualityP1(repasse: RawRepasse): boolean {
-  return repasse.programCode === '0B'
-    && canonicalText(repasse.installment ?? '') === 'P1'
-    && ['EDUCACAO CONECTADA', 'ESCOLA E COMUNIDADE'].includes(canonicalText(repasse.action));
+function isObservedExplicitP1(repasse: RawRepasse): boolean {
+  return canonicalText(repasse.installment ?? '') === 'P1'
+    && ((repasse.programCode === '0B'
+      && ['EDUCACAO CONECTADA', 'ESCOLA E COMUNIDADE', 'ESCOLA DAS ADOLESCENCIAS'].includes(canonicalText(repasse.action)))
+      || (repasse.programCode === '0A' && canonicalText(repasse.action) === 'PDDE DIVERSIDADES EDUCACAO ESPECIAL'));
 }
 function compatibleInstallment(repasse: RawRepasse, release: SigefRelease, wantedInstallment: string | null): boolean {
-  if (!isObservedQualityP1(repasse)) {
+  if (!isObservedExplicitP1(repasse)) {
     return !wantedInstallment || !release.installmentCode || release.installmentCode === wantedInstallment;
   }
   // Para P1 explícito destas ações, a ausência de parcela na fonte não
@@ -83,13 +85,23 @@ function releaseCandidates(repasse: RawRepasse, releases: readonly SigefRelease[
   ));
 }
 function uniqueRelease(repasse: RawRepasse, releases: readonly SigefRelease[], groupRepasses: readonly RawRepasse[]): { status: 'RECOVERED'|'NOT_FOUND'|'AMBIGUOUS'; release: SigefRelease | null } {
-  const candidates = releaseCandidates(repasse, releases);
+  // A consulta oficial pode repetir fisicamente a mesma OB. A lista bruta
+  // continua preservada; só colapsamos candidatos integralmente idênticos.
+  // Divergências de data, conta, valor, parcela ou referência ficam ambíguas.
+  const candidates = [...new Map(releaseCandidates(repasse, releases).map((candidate) => [
+    JSON.stringify([candidate.id, candidate.schoolCnpj, candidate.fiscalYear, candidate.programCode,
+      candidate.programName, candidate.actionCode, candidate.installmentCode, candidate.amountCents,
+      candidate.paymentDate, candidate.orderBank, candidate.destinationAccount.bank,
+      candidate.destinationAccount.agency, candidate.destinationAccount.number,
+      candidate.sourceReference.source, candidate.sourceReference.url, candidate.sourceReference.rawProgram]),
+    candidate,
+  ])).values()];
   if (candidates.length === 1) {
     // Não reutilizar uma mesma ordem quando o candidato com o novo alias
     // também é compatível com outro repasse da mesma escola/programa.
     const candidate = candidates[0];
     const competing = groupRepasses.some((other) => other !== repasse
-      && (isObservedQualityP1(repasse) || isObservedQualityP1(other))
+      && (isObservedExplicitP1(repasse) || isObservedExplicitP1(other))
       && releaseCandidates(other, [candidate]).length > 0);
     if (competing) return { status: 'AMBIGUOUS', release: null };
     return { status:'RECOVERED', release:candidate };

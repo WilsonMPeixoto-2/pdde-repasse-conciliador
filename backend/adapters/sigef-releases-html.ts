@@ -191,6 +191,9 @@ function mapReleaseAction(programCode: string, rawProgram: string, explicitInsta
     ) return { programName: 'PDDE Qualidade', actionCode: 'ESCOLA_DAS_ADOLESCENCIAS', installmentCode };
     if (text.includes('CANTINHO DA LEITURA')) return { programName: 'PDDE Qualidade', actionCode: 'CANTINHO_DA_LEITURA', installmentCode };
   }
+  if (programCode === '0A' && text === 'ED INCLUSIVA PDDE DIVERSIDADES ED ESP') {
+    return { programName: 'PDDE Equidade', actionCode: 'PDDE_DIVERSIDADES_EDUCACAO_ESPECIAL', installmentCode };
+  }
   if (programCode === '0A' && (text.includes('PDDE SRM') || text.includes('SALA DE RECURSOS MULTIFUNCIONAIS'))) {
     return { programName: 'PDDE Equidade', actionCode: 'PDDE_SRM', installmentCode };
   }
