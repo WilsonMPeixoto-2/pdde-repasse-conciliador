@@ -42,11 +42,34 @@ async function mapConcurrent<T,R>(items: readonly T[], concurrency: number, work
 function actionCode(programCode: string, action: string): string | null {
   const text = canonicalText(action);
   if (programCode === '02') { if (text.includes('PRIMEIRA INFANCIA')) return 'PDDE_PRIMEIRA_INFANCIA'; if (text.includes('PDDE BASICO') || text.includes('MANUTENCAO ESCOLAR')) return 'PDDE_BASICO'; }
-  if (programCode === '0B') { if (text.includes('EDUCACAO CONECTADA')) return 'EDUCACAO_CONECTADA'; if (text.includes('ESCOLA E COMUNIDADE')) return 'ESCOLA_E_COMUNIDADE'; if (text.includes('ESCOLA DAS ADOLESCENCIAS')) return 'ESCOLA_DAS_ADOLESCENCIAS'; if (text.includes('CANTINHO DA LEITURA')) return 'CANTINHO_DA_LEITURA'; }
+  if (programCode === '0B') { if (text === 'EDUCACAO CONECTADA DESTINACAO 2024') return 'EDUCACAO_CONECTADA_2024'; if (text.includes('EDUCACAO CONECTADA')) return 'EDUCACAO_CONECTADA'; if (text.includes('ESCOLA E COMUNIDADE')) return 'ESCOLA_E_COMUNIDADE'; if (text.includes('ESCOLA DAS ADOLESCENCIAS')) return 'ESCOLA_DAS_ADOLESCENCIAS'; if (text.includes('CANTINHO DA LEITURA')) return 'CANTINHO_DA_LEITURA'; }
+  if (programCode === '0A' && text === 'PDDE DIVERSIDADES EDUCACAO ESPECIAL') return 'PDDE_DIVERSIDADES_EDUCACAO_ESPECIAL';
   if (programCode === '0A' && (text.includes('PDDE SRM') || text.includes('SALA DE RECURSOS'))) return 'PDDE_SRM';
   if (programCode === 'Z9' && text.includes('EDUCACAO INTEGRAL')) return 'PDDE_EDUCACAO_INTEGRAL'; return null;
 }
 function installmentCode(value: string | null): string | null { const text = canonicalText(value ?? ''); if (/\bP1\b/.test(text)) return 'P1'; if (/\bP2\b/.test(text)) return 'P2'; if (/\b(?:1|PRIMEIRA) PARC(?:ELA)?\b/.test(text)) return '1'; if (/\b(?:2|SEGUNDA) PARC(?:ELA)?\b/.test(text)) return '2'; return null; }
+// As consultas oficiais de 25/12/2026 demonstraram a grafia nominal P1
+// no PDDEInfo e a parcela numérica 1 no SIGEF nestas ações verificadas.
+// Não normalizar os códigos brutos nem tornar equivalentes outras parcelas.
+function isObservedExplicitP1(repasse: RawRepasse): boolean {
+  return canonicalText(repasse.installment ?? '') === 'P1'
+    && ((repasse.programCode === '0B'
+      && ['EDUCACAO CONECTADA', 'ESCOLA E COMUNIDADE', 'ESCOLA DAS ADOLESCENCIAS'].includes(canonicalText(repasse.action)))
+      || (repasse.programCode === '0A' && canonicalText(repasse.action) === 'PDDE DIVERSIDADES EDUCACAO ESPECIAL'));
+}
+function compatibleInstallment(repasse: RawRepasse, release: SigefRelease, wantedInstallment: string | null): boolean {
+  if (!isObservedExplicitP1(repasse)) {
+    return !wantedInstallment || !release.installmentCode || release.installmentCode === wantedInstallment;
+  }
+  // Para P1 explícito destas ações, a ausência de parcela na fonte não
+  // comprova identidade. Exige-se conta conhecida, ordem e data da liberação
+  // SIGEF, além dos demais identificadores da consulta e do valor exato.
+  if (!repasse.account) return false;
+  return (release.installmentCode === 'P1' || release.installmentCode === '1')
+    && canonicalAccount(release.destinationAccount) === canonicalAccount(repasse.account)
+    && Boolean(release.orderBank.trim())
+    && /^\d{4}-\d{2}-\d{2}$/.test(release.paymentDate);
+}
 function releaseCandidates(repasse: RawRepasse, releases: readonly SigefRelease[]): SigefRelease[] {
   const wantedAction = actionCode(repasse.programCode, repasse.action);
   const wantedInstallment = installmentCode(repasse.installment);
@@ -55,15 +78,34 @@ function releaseCandidates(repasse: RawRepasse, releases: readonly SigefRelease[
     release.programCode === repasse.programCode
     && release.amountCents === repasse.pagoInformadoCents
     && (!wantedAction || release.actionCode === wantedAction)
-    && (!wantedInstallment || !release.installmentCode || release.installmentCode === wantedInstallment)
+    && compatibleInstallment(repasse, release, wantedInstallment)
     && (!wantedAccount || canonicalAccount(release.destinationAccount) === wantedAccount)
     && (!repasse.dataOrdem || release.paymentDate >= repasse.dataOrdem)
     && (wantedAction !== null || repasse.dataOrdem !== null)
   ));
 }
-function uniqueRelease(repasse: RawRepasse, releases: readonly SigefRelease[]): { status: 'RECOVERED'|'NOT_FOUND'|'AMBIGUOUS'; release: SigefRelease | null } {
-  const candidates = releaseCandidates(repasse, releases);
-  if (candidates.length === 1) return { status:'RECOVERED', release:candidates[0] };
+function uniqueRelease(repasse: RawRepasse, releases: readonly SigefRelease[], groupRepasses: readonly RawRepasse[]): { status: 'RECOVERED'|'NOT_FOUND'|'AMBIGUOUS'; release: SigefRelease | null } {
+  // A consulta oficial pode repetir fisicamente a mesma OB. A lista bruta
+  // continua preservada; só colapsamos candidatos integralmente idênticos.
+  // Divergências de data, conta, valor, parcela ou referência ficam ambíguas.
+  const candidates = [...new Map(releaseCandidates(repasse, releases).map((candidate) => [
+    JSON.stringify([candidate.id, candidate.schoolCnpj, candidate.fiscalYear, candidate.programCode,
+      candidate.programName, candidate.actionCode, candidate.installmentCode, candidate.amountCents,
+      candidate.paymentDate, candidate.orderBank, candidate.destinationAccount.bank,
+      candidate.destinationAccount.agency, candidate.destinationAccount.number,
+      candidate.sourceReference.source, candidate.sourceReference.url, candidate.sourceReference.rawProgram]),
+    candidate,
+  ])).values()];
+  if (candidates.length === 1) {
+    // Não reutilizar uma mesma ordem quando o candidato com o novo alias
+    // também é compatível com outro repasse da mesma escola/programa.
+    const candidate = candidates[0];
+    const competing = groupRepasses.some((other) => other !== repasse
+      && (isObservedExplicitP1(repasse) || isObservedExplicitP1(other))
+      && releaseCandidates(other, [candidate]).length > 0);
+    if (competing) return { status: 'AMBIGUOUS', release: null };
+    return { status:'RECOVERED', release:candidate };
+  }
   return { status: candidates.length === 0 ? 'NOT_FOUND' : 'AMBIGUOUS', release:null };
 }
 function accountKey(programCode: string, account: BankAccount): string { return `${programCode}|${canonicalAccount(account)}`; }
@@ -108,7 +150,7 @@ export async function recoverSigefReleaseAccounts(options: RecoverSigefReleaseAc
   for(const school of raw.schools){const pendingByProgram=new Map<string,RawRepasse[]>();for(const repasse of school.repasses){if(repasse.pagoInformadoCents<=0)continue;const key=repasseKey({schoolInep:school.inep,programCode:repasse.programCode,action:repasse.action,installment:repasse.installment,amountCents:repasse.pagoInformadoCents,orderDate:repasse.dataOrdem});if(!escalationKeys.has(key))continue;const list=pendingByProgram.get(repasse.programCode)??[];list.push(repasse);pendingByProgram.set(repasse.programCode,list);}for(const [programCode,repasses] of pendingByProgram)groups.push({school,programCode,repasses});}
   let releaseFailures=0;
   await mapConcurrent(groups,2,async(group)=>{options.signal?.throwIfAborted();let collection:SigefPublicReleaseCollection;try{collection=await releaseCollector({cnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,fiscalYear:options.fiscalYear,targetCnpjs:[canonicalCnpj(group.school.cnpj)],...(options.signal?{signal:options.signal}:{})});const releasePath=join(workspacePath,'sigef',group.school.inep,group.programCode,'liberacoes.html');await mkdir(dirname(releasePath),{recursive:true});await writeFile(releasePath,collection.rawBytes);raw.releaseQueries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,status:'COMPLETE',queriedAt:collection.source.queriedAt,sourceUrl:collection.sourceUrl,route:collection.route??null,rawSha256:createHash('sha256').update(collection.rawBytes).digest('hex'),releases:collection.releases,error:null});}catch(cause){options.signal?.throwIfAborted();releaseFailures+=1;const error=cause instanceof Error?cause.message:String(cause);raw.releaseQueries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,status:'ERROR',queriedAt:now(),sourceUrl:null,route:null,rawSha256:null,releases:[],error});for(const repasse of group.repasses)raw.accountRecoveries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,action:repasse.action,installment:repasse.installment,amountCents:repasse.pagoInformadoCents,status:'ERROR',account:repasse.account?{...repasse.account}:null,paymentDate:null,orderBank:null,sourceUrl:null,error});return;}
-    for(const repasse of group.repasses){const scopedReleases=collection.releases.filter((release)=>canonicalCnpj(release.schoolCnpj)===canonicalCnpj(group.school.cnpj)&&release.fiscalYear===options.fiscalYear);const match=uniqueRelease(repasse,scopedReleases);if(!match.release){raw.accountRecoveries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,action:repasse.action,installment:repasse.installment,amountCents:repasse.pagoInformadoCents,status:match.status,account:repasse.account?{...repasse.account}:null,paymentDate:null,orderBank:null,sourceUrl:collection.sourceUrl,error:null,candidates:releaseCandidates(repasse,scopedReleases)});continue;}const releasedAccount={...match.release.destinationAccount};let status:SigefReleaseAccountRecovery['status'];if(!repasse.account){repasse.account=releasedAccount;status='RECOVERED';}else if(canonicalAccount(repasse.account)===canonicalAccount(releasedAccount))status='CONFIRMED';else status='ACCOUNT_MISMATCH';raw.accountRecoveries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,action:repasse.action,installment:repasse.installment,amountCents:repasse.pagoInformadoCents,status,account:releasedAccount,paymentDate:match.release.paymentDate,orderBank:match.release.orderBank,sourceUrl:collection.sourceUrl,error:null});}
+    for(const repasse of group.repasses){const scopedReleases=collection.releases.filter((release)=>canonicalCnpj(release.schoolCnpj)===canonicalCnpj(group.school.cnpj)&&release.fiscalYear===options.fiscalYear);const match=uniqueRelease(repasse,scopedReleases,group.repasses);if(!match.release){raw.accountRecoveries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,action:repasse.action,installment:repasse.installment,amountCents:repasse.pagoInformadoCents,status:match.status,account:repasse.account?{...repasse.account}:null,paymentDate:null,orderBank:null,sourceUrl:collection.sourceUrl,error:null,candidates:releaseCandidates(repasse,scopedReleases)});continue;}const releasedAccount={...match.release.destinationAccount};let status:SigefReleaseAccountRecovery['status'];if(!repasse.account){repasse.account=releasedAccount;status='RECOVERED';}else if(canonicalAccount(repasse.account)===canonicalAccount(releasedAccount))status='CONFIRMED';else status='ACCOUNT_MISMATCH';raw.accountRecoveries.push({schoolInep:group.school.inep,schoolCnpj:canonicalCnpj(group.school.cnpj),programCode:group.programCode,action:repasse.action,installment:repasse.installment,amountCents:repasse.pagoInformadoCents,status,account:releasedAccount,paymentDate:match.release.paymentDate,orderBank:match.release.orderBank,sourceUrl:collection.sourceUrl,error:null});}
   });
   const accountTasks:Array<{school:RawSchool;programCode:string;programLabel:string;account:BankAccount;requiredThrough:string|null;replaceIndex:number}>=[];
   for(const school of raw.schools){

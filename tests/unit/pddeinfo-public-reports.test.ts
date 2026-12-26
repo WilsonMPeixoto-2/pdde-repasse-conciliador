@@ -219,3 +219,24 @@ describe('relatórios públicos PDDEInfo', () => {
     expect(suspension.searchParams.getAll('tp_suspensao[]')).toContain('0');
   });
 });
+
+describe('Atendimento: schema oficial de dezembro de 2026', () => {
+  const headers = ['Ano','Região','UF','Município','Código Município IBGE','CNPJ Município/SEDUC','Nome Escola','Código Escola','Rede de Ensino','Quantidade Alunos','CNPJ Executora','Nome Executora','Programa','Destinação','Parcela','Situação do Pagamento','Valor Custeio','Valor Capital','Valor Total','Data de Liberação'];
+  const row = ['2026','SUDESTE','RJ','RIO DE JANEIRO','3304557','42498733000148','ESCOLA EXEMPLO','33069247','MUNICIPAL','100','04500463000173','CEC EXEMPLO','PDDE','PDDE Básico - 1ª Parcela','1','Pago','3.000,00','1.185,00','4.185,00','04/08/2026'];
+  test('conserva a coluna Data de Liberação e impede promovê-la a data da ordem no XLSX e HTML', async () => {
+    const { parsePddeInfoAttendanceExport } = await import('../../backend/adapters/pddeinfo-public-reports');
+    const { normalizeAttendanceRow } = await import('../../backend/adapters/pddeinfo-public-report-normalizer');
+    const book = new ExcelJS.Workbook();
+    const sheet = book.addWorksheet('Atendimento');
+    sheet.getRow(12).values = headers;
+    sheet.getRow(13).values = row;
+    const html = '<table>' + [headers,row].map(values => '<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('') + '</table>';
+    for (const bytes of [new Uint8Array(await book.xlsx.writeBuffer()),new TextEncoder().encode(html)]) {
+      const result = await parsePddeInfoAttendanceExport(bytes,'text/html; charset=UTF-8');
+      expect(result.headers).toEqual(headers);
+      expect(result.rows).toEqual([Object.fromEntries(headers.map((header,index)=>[header,row[index]]))]);
+      expect(result.rows[0]).not.toHaveProperty('Data da Ord. de Pagamento');
+      expect(() => normalizeAttendanceRow(result.rows[0])).toThrow(/Data de Liberação.*não demonstra Data da Ordem/);
+    }
+  });
+});

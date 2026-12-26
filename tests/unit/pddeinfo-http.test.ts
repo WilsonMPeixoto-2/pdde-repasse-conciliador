@@ -144,3 +144,35 @@ describe('cliente HTTP do PDDEInfo', () => {
     expect(sleep).not.toHaveBeenCalled();
   });
 });
+
+describe('charset misto GOV.BR (dezembro de 2026)', () => {
+  const shell = '<html><body>Educação';
+  const card = '<div class="govbr-school-card-body"><strong>Identificação:</strong> São João</div>';
+  const tail = 'Município</body></html>';
+  async function read(bytes: Buffer, charset = 'ISO-8859-1') {
+    const { fetchPddeInfoSchoolHtml } = await import('../../backend/adapters/pddeinfo-http');
+    return fetchPddeInfoSchoolHtml({
+      fiscalYear: 2026, inep: '33069247',
+      fetchImpl: async () => new Response(new Uint8Array(bytes), {
+        headers: { 'content-type': 'text/html; charset=' + charset },
+      }),
+    });
+  }
+  test('decodifica apenas o card UTF-8 e preserva a moldura e os bytes', async () => {
+    const bytes = Buffer.concat([Buffer.from(shell,'latin1'), Buffer.from(card,'utf8'), Buffer.from(tail,'latin1')]);
+    const result = await read(bytes);
+    expect(result.html).toBe(shell + card + tail);
+    expect(result.rawBytes).toEqual(bytes);
+    expect(result.responseBytes).toBe(bytes.length);
+  });
+  test('não transforma card ISO-8859-1 válido ou card com UTF-8 declarado', async () => {
+    for (const charset of ['latin1', 'utf8'] as const) {
+      const bytes = Buffer.from(shell + card + tail, charset);
+      expect((await read(bytes, charset)).html).toBe(shell + card + tail);
+    }
+  });
+  test('não altera um card com mistura interna de bytes inválidos em UTF-8', async () => {
+    const bytes = Buffer.concat([Buffer.from(shell,'latin1'), Buffer.from(card.replace('</div>', ''),'utf8'), Buffer.from('é</div>' + tail,'latin1')]);
+    expect((await read(bytes)).html).toBe(bytes.toString('latin1'));
+  });
+});

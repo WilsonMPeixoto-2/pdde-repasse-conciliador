@@ -1,4 +1,4 @@
-import { load } from 'cheerio';
+import { loadHtml } from './html-query';
 import {
   canonicalAccount,
   canonicalCnpj,
@@ -103,7 +103,7 @@ export function buildSigefPublicStatementExportUrl(
 }
 
 function valueAfterLabel(html: string, label: string): string {
-  const $ = load(html);
+  const $ = loadHtml(html);
   const wanted = canonicalText(label).replace(/:$/, '');
   let value = '';
   $('th,td').each((_, element) => {

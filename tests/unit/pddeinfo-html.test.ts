@@ -373,3 +373,19 @@ describe('parsePddeInfoSchoolHtml', () => {
   });
 
 });
+
+describe('cabeçalho de programa GOV.BR de dezembro de 2026', () => {
+  const expectedSchool = { inep: '33136947', sme: '0410601', nome: 'EM EXEMPLO PRIMEIRA INFANCIA' };
+  const newLayout = currentLayoutHtml.replace(
+    /<div class="govbr-subcard-title">\s*<span>(PDDE(?: QUALIDADE)?)<\/span>/g,
+    '<div class="govbr-subcard-title govbr-program-title"><button class="govbr-program-toggle"><span class="govbr-program-name">$1</span><span> - UEx</span><span> - Banco</span></button>',
+  );
+  test('preserva a integralidade das informações financeiras do layout anterior', async () => {
+    expect(newLayout.match(/class="govbr-program-name"/g)).toHaveLength(2);
+    expect(await parse(newLayout, expectedSchool)).toEqual(await parse(currentLayoutHtml, expectedSchool));
+  });
+  test('não interpreta outro span como nome do programa se a identificação nominal faltar', async () => {
+    await expect(parse(newLayout.replace('class="govbr-program-name"', 'class="outro"'), expectedSchool))
+      .rejects.toThrow(/sem nome oficial único/);
+  });
+});

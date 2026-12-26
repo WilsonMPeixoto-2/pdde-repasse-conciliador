@@ -111,7 +111,8 @@ const school = {
       installments: [
         {
           installment: '1ª Parcela', programmedCents: 506500, paymentInformedCents: 506500,
-          paymentInformedDate: '2026-08-05', paymentOrderDate: '2026-08-04',
+          paymentInformedDate: '2026-08-05', paymentOrderDate: '2026-08-03',
+          releaseDate: '2026-08-04', sigefPaymentDate: '2026-08-05', sigefOrderBank: '009656',
           account: { bank: '001', agency: '0249', number: '0000549797' },
           creditEvidence: { status: 'Crédito localizado', date: '2026-08-06', amountCents: 506500, document: 'OB123' },
           note: null,
@@ -119,6 +120,7 @@ const school = {
         {
           installment: '2ª Parcela', programmedCents: 506500, paymentInformedCents: 100000,
           paymentInformedDate: '2026-08-07', paymentOrderDate: null,
+          releaseDate: '2026-08-06', sigefPaymentDate: null, sigefOrderBank: null,
           account: { bank: '001', agency: '0249', number: '0000549797' },
           creditEvidence: { status: 'Crédito não localizado', date: null, amountCents: null, document: null },
           note: null,
@@ -366,7 +368,19 @@ async function smoke(viewport, suffix) {
 
   const programDisclosure = page.getByRole('button', { name: /PDDE \/ PDDE Básico/ });
   await programDisclosure.click();
-  await page.getByText('Ordem FNDE 04/08/2026').waitFor();
+  const firstInstallment = page.locator('.installment-row').filter({ has: page.getByText('1ª Parcela', { exact: true }) });
+  await firstInstallment.getByText('Data da ordem PDDEInfo 03/08/2026').waitFor();
+  await firstInstallment.getByText('Liberação PDDEInfo 04/08/2026').waitFor();
+  await firstInstallment.getByText('Pagamento SIGEF 05/08/2026').waitFor();
+  await firstInstallment.getByText('OB SIGEF 009656').waitFor();
+  await firstInstallment.getByText('Crédito compatível localizado em 06/08/2026', { exact: true }).waitFor();
+  const secondInstallment = page.locator('.installment-row').filter({ has: page.getByText('2ª Parcela', { exact: true }) });
+  await secondInstallment.getByText('Liberação PDDEInfo 06/08/2026').waitFor();
+  for (const label of ['Data da ordem PDDEInfo', 'Pagamento SIGEF', 'OB SIGEF', 'Crédito compatível localizado']) {
+    if (await secondInstallment.getByText(label).count() !== 0) {
+      throw new Error(`A parcela sem evidência correspondente apresentou informação não verificada: ${label}.`);
+    }
+  }
 
   const composition = page.getByRole('region', { name: /Composição da posição financeira/i });
   await composition.getByRole('img', { name: /Composição conhecida do saldo/i }).waitFor();

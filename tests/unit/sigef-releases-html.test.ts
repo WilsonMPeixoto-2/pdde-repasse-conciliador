@@ -195,3 +195,11 @@ describe('parseSigefReleaseHtml', () => {
     await expect(parse(releaseHtml(unknownRow), { fiscalYear: 2026 })).rejects.toThrow(/programa.*não mapeado/i);
   });
 });
+
+
+test('distingue PDDE Diversidades Educação Especial da SRM na nomenclatura SIGEF', async () => {
+  const rows = '<tr><td>17/DEZ/2026</td><td>036181</td><td>2.490,00</td><td>001</td><td>Ed. Inclusiva - PDDE DIVERSIDADES - ED. ESP.</td><td>BANCO DO BRASIL</td><td>0249</td><td>0000777277</td></tr>';
+  const headers='<th>Data de Pagamento</th><th>Ordem Bancária</th><th>Valor</th><th>Parcela</th><th>Programa</th><th>Banco</th><th>Agência</th><th>Conta Corrente</th>';
+  const result=await parse(releaseHtml(rows,headers),{fiscalYear:2026,programCode:'0A'});
+  expect(result?.releases).toEqual([expect.objectContaining({actionCode:'PDDE_DIVERSIDADES_EDUCACAO_ESPECIAL',installmentCode:'1',amountCents:249000,orderBank:'036181',paymentDate:'2026-12-17'})]);
+});

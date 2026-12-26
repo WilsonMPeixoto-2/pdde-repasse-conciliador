@@ -60,3 +60,61 @@ describe('fila HTTP limitada', () => {
     )).rejects.toBe(reason);
   });
 });
+
+describe('deadline cooperativo, sem tarefas órfãs', () => {
+  test('timeout não libera vaga antes de terminar limpeza e não perde resultados vizinhos', async () => {
+    const { runRateLimitedSettled } = await import('../../backend/runtime/rate-limited-queue');
+    let active = 0, peak = 0, completed = 0;
+    const results = await runRateLimitedSettled([0,1,2,3], async (value,{signal}) => {
+      active++; peak=Math.max(peak,active);
+      try {
+        if(value===0) {
+          await new Promise<void>(resolve=>signal!.addEventListener('abort',()=>resolve(),{once:true}));
+          await new Promise(resolve=>setTimeout(resolve,20)); // cleanup tardio
+          signal!.throwIfAborted();
+        }
+        return value;
+      } finally { active--;completed++; }
+    },{concurrency:1,intervalCap:10,intervalMs:100,timeoutMs:10});
+    expect(results.map(r=>r.status)).toEqual(['rejected','fulfilled','fulfilled','fulfilled']);
+    expect(results[0]).toMatchObject({status:'rejected',reason:expect.objectContaining({message:expect.stringContaining('10ms')})});
+    expect(peak).toBe(1);expect(active).toBe(0);expect(completed).toBe(4);
+  });
+  test('worker não cooperativo não excede concorrência nem entrega resultado atrasado',async()=>{
+    const {runRateLimitedSettled}=await import('../../backend/runtime/rate-limited-queue');
+    let active=0,peak=0;
+    const results=await runRateLimitedSettled([0,1,2],async()=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,20));active--;return 1;},{concurrency:1,intervalCap:5,intervalMs:100,timeoutMs:5});
+    expect(results.every(r=>r.status==='rejected')).toBe(true);
+    expect(peak).toBe(1);expect(active).toBe(0);
+  });
+  test('cancelamento externo impede novas tarefas e aguarda cleanup antes de rejeitar',async()=>{
+    const {runRateLimited}=await import('../../backend/runtime/rate-limited-queue');
+    const controller=new AbortController();const reason=new Error('lease perdida');
+    let started=0,active=0;
+    const result=runRateLimited([1,2,3,4],async(_,{signal})=>{
+      started++;active++;
+      const cancellation=new Promise<void>(resolve=>signal!.addEventListener('abort',()=>resolve(),{once:true}));
+      setTimeout(()=>controller.abort(reason),3);
+      await cancellation;await new Promise(resolve=>setTimeout(resolve,15));active--;
+      signal!.throwIfAborted();
+      return 1;
+    },{concurrency:1,intervalCap:10,intervalMs:100,signal:controller.signal});
+    await expect(result).rejects.toBe(reason);
+    expect(started).toBe(1);expect(active).toBe(0);
+    await new Promise(resolve=>setTimeout(resolve,20));expect(started).toBe(1);
+  });
+  test('erro inesperado em modo fail-fast cancela fila e aguarda tarefas em execução',async()=>{
+    const {runRateLimited}=await import('../../backend/runtime/rate-limited-queue');
+    const reason=new Error('fatal');let active=0,started=0;
+    await expect(runRateLimited([0,1,2,3],async(value,{signal})=>{
+      active++;started++;
+      try {
+        if(value===0){await new Promise(r=>setTimeout(r,5));throw reason;}
+        await new Promise<void>(resolve=>signal!.addEventListener('abort',()=>resolve(),{once:true}));
+        await new Promise(r=>setTimeout(r,5));signal!.throwIfAborted();
+        return value;
+      }finally{active--;}
+    },{concurrency:2,intervalCap:10,intervalMs:100})).rejects.toBe(reason);
+    expect(started).toBe(2);expect(active).toBe(0);
+  });
+});

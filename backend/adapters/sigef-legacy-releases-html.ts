@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from 'cheerio';
+import { loadHtml, type HtmlQuery } from './html-query';
 import { canonicalText } from '../core/normalization';
 import {
   parseSigefReleaseHtml,
@@ -29,7 +29,7 @@ function decodeLegacySource(source: Uint8Array | string): string {
     : new TextDecoder('windows-1252').decode(source);
 }
 
-function cellsInRow($: CheerioAPI, element: Parameters<CheerioAPI>[0]): string[] {
+function cellsInRow($: HtmlQuery, element: Parameters<HtmlQuery>[0]): string[] {
   return $(element)
     .children('th,td')
     .toArray()
@@ -67,7 +67,7 @@ function brazilianDateFromIso(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function findEntityMetadata($: CheerioAPI): {
+function findEntityMetadata($: HtmlQuery): {
   cnpj: string;
   name: string;
   city: string;
@@ -94,7 +94,7 @@ function findEntityMetadata($: CheerioAPI): {
   };
 }
 
-function findCoverageThrough($: CheerioAPI): string {
+function findCoverageThrough($: HtmlQuery): string {
   const text = $.root().text().replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
   const match = text.match(/Dados referentes ao fechamento do dia:\s*(\d{2}\/\d{2}\/\d{4})/i);
   if (!match) throw new Error('Liberações legadas não informam a data de fechamento da fonte.');
@@ -114,7 +114,7 @@ function normalizedHeader(value: string): string {
   return value.trim();
 }
 
-function normalizedReleaseTables($: CheerioAPI): string[] {
+function normalizedReleaseTables($: HtmlQuery): string[] {
   const output: string[] = [];
 
   for (const table of $('table').toArray()) {
@@ -166,7 +166,7 @@ export function parseSigefLegacyReleaseHtml(
   }
 
   const html = decodeLegacySource(source);
-  const $ = load(html);
+  const $ = loadHtml(html);
   const entity = findEntityMetadata($);
   const coverageThrough = findCoverageThrough($);
   const tables = normalizedReleaseTables($);

@@ -82,6 +82,20 @@ jobs:
 
           session = json.loads(session_path.read_text(encoding='utf-8'))
           portfolio = json.loads(portfolio_path.read_text(encoding='utf-8'))
+          financial_path = Path('snapshot-artifact/.tmp/monitor-all-163/financial-intelligence.json')
+          if not financial_path.is_file():
+              raise SystemExit('O artefato não contém a evidência integral de liberação.')
+          financial = json.loads(financial_path.read_text(encoding='utf-8'))
+          release_coverage = financial.get('attendanceReleaseCoverage') or {}
+          if (
+              release_coverage.get('complete') is not True
+              or release_coverage.get('expectedPaidRecords', 0) <= 0
+              or release_coverage.get('matchedRecords') != release_coverage.get('expectedPaidRecords')
+              or release_coverage.get('observations') != release_coverage.get('matchedRecords')
+              or release_coverage.get('unmatchedObservations') != 0
+              or release_coverage.get('failures') != []
+          ):
+              raise SystemExit('Cobertura de liberação PDDEInfo incompleta ou ambígua.')
           schools = {}
           for path in sorted(schools_dir.glob('*.json')):
               school = json.loads(path.read_text(encoding='utf-8'))

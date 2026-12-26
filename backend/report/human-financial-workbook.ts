@@ -336,6 +336,20 @@ function buildUnits(workbook: ExcelJS.Workbook, view: HumanFinancialPortfolioVie
   sheet.autoFilter = { from: 'A3', to: 'M3' };
 }
 
+function buildTransferDates(workbook: ExcelJS.Workbook, view: HumanFinancialPortfolioView): void {
+  const sheet=workbook.addWorksheet('Datas dos Repasses',{views:[{state:'frozen',ySplit:3}]});
+  title(sheet,'Datas oficiais dos repasses',10);
+  subtitle(sheet,'Liberação PDDEInfo, ordem PDDEInfo, pagamento e OB SIGEF, e crédito bancário são evidências distintas.',10);
+  header(sheet.addRow(['SME','INEP','Programa / ação','Parcela','Valor informado','Liberação PDDEInfo','Data da ordem PDDEInfo','Pagamento SIGEF','OB SIGEF','Crédito bancário']));
+  for(const school of view.schools) for(const program of school.programs) for(const i of program.installments) sheet.addRow([
+    safeText(school.school.sme),safeText(school.school.inep),safeText(program.name),safeText(i.installment ?? 'Sem divisão'),reais(i.paymentInformedCents),
+    brDate(i.releaseDate ?? null),brDate(i.paymentOrderDate),brDate(i.sigefPaymentDate === undefined ? i.paymentInformedDate : i.sigefPaymentDate),safeText(i.sigefOrderBank ?? ''),brDate(i.creditEvidence.date),
+  ]);
+  moneyColumns(sheet,[5]);formatData(sheet);
+  for(const n of [1,2,9]) sheet.getColumn(n).numFmt='@';
+  sheet.columns=[{width:12},{width:14},{width:38},{width:16},{width:18},{width:22},{width:24},{width:18},{width:18},{width:18}];
+}
+
 function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfolioView): void {
   const sheet = workbook.addWorksheet('Repasses', { views: [{ state: 'frozen', ySplit: 3 }] });
   title(sheet, 'Repasses, custeio e capital · PDDE 2026', 25);
@@ -343,7 +357,7 @@ function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfoli
   header(sheet.addRow([
     'SME', 'Unidade escolar', 'INEP', 'UEx', 'CNPJ', 'Programa / ação', 'Parcela',
     'Programado Custeio', 'Programado Capital', 'Ajuste Custeio', 'Ajuste Capital', 'Programado Final',
-    'Pago Custeio', 'Pago Capital', 'Pagamento Informado', 'Data do pagamento', 'Ordem FNDE',
+    'Pago Custeio', 'Pago Capital', 'Pagamento Informado', 'Pagamento SIGEF', 'Data da ordem PDDEInfo',
     'Banco', 'Agência', 'Conta', 'Situação do crédito', 'Data do crédito', 'Valor do crédito', 'Documento do crédito', 'Observação',
   ]));
   for (const school of view.schools) {
@@ -357,7 +371,7 @@ function buildTransfers(workbook: ExcelJS.Workbook, view: HumanFinancialPortfoli
           reais(b?.programmedCusteioCents ?? null), reais(b?.programmedCapitalCents ?? null),
           reais(b?.adjustmentCusteioCents ?? null), reais(b?.adjustmentCapitalCents ?? null),
           reais(installment.programmedCents), reais(b?.paidCusteioCents ?? null), reais(b?.paidCapitalCents ?? null),
-          reais(installment.paymentInformedCents), brDate(installment.paymentInformedDate), brDate(installment.paymentOrderDate),
+          reais(installment.paymentInformedCents), brDate(installment.sigefPaymentDate === undefined ? installment.paymentInformedDate : installment.sigefPaymentDate), brDate(installment.paymentOrderDate),
           safeText(installment.account?.bank ?? ''), safeText(installment.account?.agency ?? ''), safeText(installment.account?.number ?? ''),
           safeText(installment.creditEvidence.status), brDate(installment.creditEvidence.date),
           reais(installment.creditEvidence.amountCents), safeText(installment.creditEvidence.document ?? ''),
@@ -731,6 +745,7 @@ export function buildHumanFinancialWorkbook(
   const overviewSheet = workbook.addWorksheet('Visão Geral', { views: [{ state: 'frozen', ySplit: 2 }] });
   buildUnits(workbook, view);
   buildTransfers(workbook, view);
+  buildTransferDates(workbook, view);
   buildPddeBasic(workbook, view);
   buildBalances(workbook, view);
   buildMonthlyHistory(workbook, view);

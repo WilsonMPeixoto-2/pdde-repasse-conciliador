@@ -1,3 +1,4 @@
+import { assessAttendanceReleaseCoverage } from './attendance-release-coverage';
 import { assertCurrentFiscalYear } from '../core/fiscal-scope';
 import { canonicalAccount } from '../core/normalization';
 import type { PddeInfoPublicPortfolioResult } from './collect-pddeinfo-public-portfolio';
@@ -67,6 +68,9 @@ export interface HumanFinancialInstallment {
   } | null;
   paymentInformedDate: string | null;
   paymentOrderDate: string | null;
+  releaseDate?: string | null;
+  sigefPaymentDate?: string | null;
+  sigefOrderBank?: string | null;
   account: { bank: string; agency: string; number: string } | null;
   creditEvidence: {
     status: string;
@@ -78,6 +82,7 @@ export interface HumanFinancialInstallment {
 }
 
 export interface HumanFinancialProgram {
+  programCode?: string;
   name: string;
   installments: HumanFinancialInstallment[];
 }
@@ -349,14 +354,19 @@ function schoolPrograms(
   school: FiscalSchoolView,
   publicReports: PddeInfoPublicPortfolioResult,
 ): HumanFinancialProgram[] {
+  const releaseMatches = assessAttendanceReleaseCoverage([school], (publicReports.attendanceReleases ?? []).filter(r=>r.schoolInep===school.school.inep)).matched;
   return school.repasses.map((repasse) => ({
     name: repasse.action,
+    programCode: repasse.programCode,
     installments: repasse.installments.map((installment) => ({
       installment: installment.installment,
       programmedCents: installment.amountProgrammedCents,
       paymentInformedCents: installment.amountPaidInformedCents,
       breakdown: installment.breakdown ? { ...installment.breakdown } : null,
       paymentInformedDate: null,
+      releaseDate: releaseMatches.get(installment)?.releaseDate ?? null,
+      sigefPaymentDate: null,
+      sigefOrderBank: null,
       paymentOrderDate: publicOrderDateFor({
         schoolInep: school.school.inep,
         action: repasse.action,
@@ -586,6 +596,9 @@ function sourceCoverageFor(
       : statements.some((statement) => statement.collectionStatus === 'PARTIAL')
         ? 'PARTIAL'
         : 'AVAILABLE';
+  const releases = (publicReports.attendanceReleases ?? []).filter(r=>r.schoolInep===inep);
+  const currentRelease = publicReports.attendanceReleaseSchemaObserved || publicReports.attendanceReleases !== undefined;
+  const releaseCoverage = assessAttendanceReleaseCoverage([school], releases).summary;
   return [
     {
       dataset: 'PDDEInfo · Consulta por Escola',
@@ -595,7 +608,13 @@ function sourceCoverageFor(
     {
       dataset: 'PDDEInfo · Atendimento',
       status: coverageStatus(publicReports, inep, 'ATTENDANCE', publicReports.attendance.some((item) => item.schoolInep === inep)),
-      detail: 'Custeio, capital, total e data da ordem de pagamento.',
+      detail: 'Custeio, capital, total e data da ordem de pagamento, quando explicitamente publicada.',
+    },
+    ...(currentRelease ? [{dataset:'PDDEInfo · Liberação',status: (releaseCoverage.complete ? 'AVAILABLE' : 'PARTIAL') as HumanSourceCoverage['status'], detail: `${releaseCoverage.matchedRecords}/${releaseCoverage.expectedPaidRecords} pagamentos informados com liberação unívoca; não é data de ordem nem crédito.`}] : []),
+    {
+      dataset:'PDDEInfo · Ordem de pagamento (campo explícito)',
+      status: publicReports.attendance.some(r=>r.schoolInep===inep) ? 'AVAILABLE' : 'EMPTY',
+      detail:'Ausência do campo não é preenchida pela data de liberação ou pelo SIGEF.',
     },
     {
       dataset: 'PDDEInfo · Cadastro',

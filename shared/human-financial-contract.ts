@@ -117,12 +117,16 @@ export const humanInstallmentSchema = z.object({
   }).strict().nullable().optional(),
   paymentInformedDate: humanIsoDateSchema.nullable(),
   paymentOrderDate: humanIsoDateSchema.nullable(),
+  releaseDate: humanIsoDateSchema.nullable().optional(),
+  sigefPaymentDate: humanIsoDateSchema.nullable().optional(),
+  sigefOrderBank: z.string().nullable().optional(),
   account: humanAccountRefSchema.nullable(),
   creditEvidence: humanCreditEvidenceSchema,
   note: z.string().nullable(),
 }).strict();
 
 export const humanProgramSchema = z.object({
+  programCode: z.string().optional(),
   name: z.string().min(1),
   installments: z.array(humanInstallmentSchema),
 }).strict();

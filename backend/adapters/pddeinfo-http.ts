@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 
 const PDDEINFO_BASE_URL = 'https://www.fnde.gov.br/pddeinfo/pddeinfo/escola/consultar';
 
@@ -96,12 +97,61 @@ async function abortableSleep(
   }
 }
 
+/**
+ * O GOV.BR observado em 25/12/2026 mantém a moldura ISO-8859-1, mas entrega
+ * o card dinâmico da escola em UTF-8. Só corrigimos o intervalo original do
+ * card identificado, quando há marcador inequívoco e decodificação estrita
+ * integral. O restante da página e os bytes recebidos ficam intactos.
+ */
+function decodeMixedGovbrSchoolCard(bytes: Buffer, latin1: string): string {
+  if (!latin1.includes('govbr-school-card-body') || !latin1.includes('IdentificaÃ§Ã£o:')) {
+    return latin1;
+  }
+  const pending: DefaultTreeAdapterTypes.Node[] = [parse(latin1, { sourceCodeLocationInfo: true })];
+  const decodedCards: Array<{ start: number; end: number; text: string }> = [];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if ('attrs' in node && node.attrs.some((attr) => (
+      attr.name === 'class' && attr.value.split(/\s+/).includes('govbr-school-card-body')
+    ))) {
+      const location = node.sourceCodeLocation;
+      if (location?.startTag && location.endTag) {
+        const { startOffset: start, endOffset: end } = location;
+        if (start >= 0 && end > start && end <= bytes.length
+          && latin1.slice(start, end).includes('IdentificaÃ§Ã£o:')) {
+          try {
+            const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(start, end));
+            if (text.includes('Identificação:')) decodedCards.push({ start, end, text });
+          } catch {
+            // Card não integralmente UTF-8: preservar decodificação declarada.
+          }
+        }
+      }
+      continue;
+    }
+    if ('childNodes' in node) {
+      for (const child of node.childNodes) pending.push(child);
+    }
+  }
+  if (decodedCards.length === 0) return latin1;
+
+  let cursor = 0;
+  const pieces: string[] = [];
+  for (const card of decodedCards.sort((left, right) => left.start - right.start)) {
+    if (card.start < cursor) return latin1; // Intervalos sobrepostos: não inferir.
+    pieces.push(latin1.slice(cursor, card.start), card.text);
+    cursor = card.end;
+  }
+  pieces.push(latin1.slice(cursor));
+  return pieces.join('');
+}
+
 function decodeHtml(bytes: Buffer, contentType: string | null): string {
   const charset = contentType?.match(/charset\s*=\s*["']?([^;"'\s]+)/i)?.[1]?.toLowerCase();
   if (charset === 'utf-8' || charset === 'utf8') return bytes.toString('utf8');
-  // O PDDEInfo legado normalmente entrega ISO-8859-1. Latin1 evita corromper
-  // cabeçalhos como Programa/Ação e Destinação, usados pelo parser estrito.
-  return bytes.toString('latin1');
+  // O PDDEInfo legado normalmente entrega ISO-8859-1. O tratamento misto
+  // é restrito ao card GOV.BR com prova literal do marcador de identificação.
+  return decodeMixedGovbrSchoolCard(bytes, bytes.toString('latin1'));
 }
 
 class PddeInfoResponseTooLargeError extends Error {}

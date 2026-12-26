@@ -180,3 +180,16 @@ describe('normalização dos relatórios públicos PDDEInfo', () => {
     });
   });
 });
+
+test('preserva Data de Liberação sem confundi-la com uma ordem ou código municipal',async()=>{
+  const mod=await subject();
+  const row={Ano:'2026','Código Município IBGE':'3304557','Nome Escola':'ESCOLA TESTE','Código Escola':'33069247','CNPJ Executora':'12345678000190',Programa:'PDDE','Destinação':'PDDE Básico - 2ª Parcela',Parcela:'1','Situação do Pagamento':'Pago','Valor Custeio':'837,00','Valor Capital':'3.348,00','Valor Total':'4.185,00','Data de Liberação':'16/09/2026'};
+  const fact=mod!.normalizeAttendanceReleaseRow(row);
+  expect(fact).toMatchObject({schoolInep:'33069247',uexCnpj:'12345678000190',destination:'PDDE Básico - 2ª Parcela',sourceInstallment:'1',sourcePaymentStatus:'Pago',releaseDate:'2026-09-16',totalCents:418500});
+  expect(fact).not.toHaveProperty('paymentOrderDate');
+  expect(fact).not.toHaveProperty('bankCreditDate');
+  expect(()=>mod!.normalizeAttendanceRow(row)).toThrow(/evidência de ordem não promovida/);
+  expect(mod!.normalizeAttendanceReleaseRow({...row,'Data de Liberação':''})).toBeNull();
+  expect(()=>mod!.normalizeAttendanceReleaseRow({...row,'Valor Total':'4.186,00'})).toThrow();
+  expect(()=>mod!.normalizeAttendanceReleaseRow({...row,'Data de Liberação':'31/02/2026'})).toThrow();
+});

@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from 'cheerio';
+import { loadHtml, type HtmlQuery } from './html-query';
 import { z } from 'zod';
 import { canonicalCnpj, canonicalText } from '../core/normalization';
 import {
@@ -79,11 +79,11 @@ function decodeSource(source: Uint8Array | string): string {
   return new TextDecoder('windows-1252').decode(source);
 }
 
-function cellsInRow($: CheerioAPI, element: Parameters<CheerioAPI>[0]): string[] {
+function cellsInRow($: HtmlQuery, element: Parameters<HtmlQuery>[0]): string[] {
   return $(element).children('th,td').toArray().map((cell) => $(cell).text().replace(/\s+/g, ' ').trim());
 }
 
-function filterValue($: CheerioAPI, label: string): string {
+function filterValue($: HtmlQuery, label: string): string {
   const wanted = canonicalText(label);
   for (const row of $('table tr').toArray()) {
     const cells = cellsInRow($, row);
@@ -96,7 +96,7 @@ function filterValue($: CheerioAPI, label: string): string {
   throw new Error(`XLS de Liberações não contém o metadado ${label}.`);
 }
 
-function releaseTable($: CheerioAPI, table: Parameters<CheerioAPI>[0]) {
+function releaseTable($: HtmlQuery, table: Parameters<HtmlQuery>[0]) {
   const rows = $(table).find('tr').toArray();
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
     const headers = cellsInRow($, rows[rowIndex]).map(canonicalText);
@@ -191,6 +191,9 @@ function mapReleaseAction(programCode: string, rawProgram: string, explicitInsta
     ) return { programName: 'PDDE Qualidade', actionCode: 'ESCOLA_DAS_ADOLESCENCIAS', installmentCode };
     if (text.includes('CANTINHO DA LEITURA')) return { programName: 'PDDE Qualidade', actionCode: 'CANTINHO_DA_LEITURA', installmentCode };
   }
+  if (programCode === '0A' && text === 'ED INCLUSIVA PDDE DIVERSIDADES ED ESP') {
+    return { programName: 'PDDE Equidade', actionCode: 'PDDE_DIVERSIDADES_EDUCACAO_ESPECIAL', installmentCode };
+  }
   if (programCode === '0A' && (text.includes('PDDE SRM') || text.includes('SALA DE RECURSOS MULTIFUNCIONAIS'))) {
     return { programName: 'PDDE Equidade', actionCode: 'PDDE_SRM', installmentCode };
   }
@@ -221,7 +224,7 @@ export function parseSigefReleaseHtml(
 ): SigefReleaseHtmlResult {
   const options = optionsSchema.parse(rawOptions);
   const programCode = options.programCode.trim().toUpperCase();
-  const $ = load(decodeSource(source));
+  const $ = loadHtml(decodeSource(source));
   const entityCnpj = canonicalCnpj(filterValue($, 'CNPJ'));
   const targets = new Set(options.targetCnpjs.map(canonicalCnpj));
   if (!targets.has(entityCnpj)) {

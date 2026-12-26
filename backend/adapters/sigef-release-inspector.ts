@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from 'cheerio';
+import { loadHtml, type HtmlQuery } from './html-query';
 import { z } from 'zod';
 import { canonicalText, digits } from '../core/normalization';
 
@@ -30,13 +30,13 @@ function decodeSource(source: Uint8Array | string): string {
   return new TextDecoder('windows-1252').decode(source);
 }
 
-function cellsInRow($: CheerioAPI, element: Parameters<CheerioAPI>[0]): string[] {
+function cellsInRow($: HtmlQuery, element: Parameters<HtmlQuery>[0]): string[] {
   return $(element).children('th,td').toArray().map(
     (cell) => $(cell).text().replace(/\s+/g, ' ').trim(),
   );
 }
 
-function optionalFilterValue($: CheerioAPI, label: string): string | null {
+function optionalFilterValue($: HtmlQuery, label: string): string | null {
   const wanted = canonicalText(label);
   for (const row of $('#filtros tr').toArray()) {
     const cells = cellsInRow($, row);
@@ -52,7 +52,7 @@ function optionalFilterValue($: CheerioAPI, label: string): string | null {
   return null;
 }
 
-function requiredFilterValue($: CheerioAPI, label: string): string {
+function requiredFilterValue($: HtmlQuery, label: string): string {
   const value = optionalFilterValue($, label);
   if (!value) throw new Error(`XLS de Liberações não contém o metadado ${label}.`);
   return value;
@@ -98,7 +98,7 @@ function programCodeFromText(raw: string): SupportedReleaseProgramCode | null {
   return null;
 }
 
-function releaseRows($: CheerioAPI): Array<{ rawProgram: string; rawDate: string }> {
+function releaseRows($: HtmlQuery): Array<{ rawProgram: string; rawDate: string }> {
   const result: Array<{ rawProgram: string; rawDate: string }> = [];
   for (const table of $('.listagem table').toArray()) {
     const headers = $(table).find('thead th').toArray().map((header) => canonicalText($(header).text()));
@@ -129,7 +129,7 @@ function yearsFromText(value: string): number[] {
   return [...value.matchAll(/\b(20\d{2})\b/g)].map((match) => Number(match[1]));
 }
 
-function explicitFilterYear($: CheerioAPI): number | null {
+function explicitFilterYear($: HtmlQuery): number | null {
   for (const label of ['Exercício', 'Exercicio', 'Ano']) {
     const value = optionalFilterValue($, label);
     if (!value) continue;
@@ -144,7 +144,7 @@ export function inspectSigefReleaseHtml(
   rawOptions: z.input<typeof optionsSchema>,
 ): ReleaseInspection {
   const options = optionsSchema.parse(rawOptions);
-  const $ = load(decodeSource(source));
+  const $ = loadHtml(decodeSource(source));
   const rawCnpj = requiredFilterValue($, 'CNPJ');
   const cnpjDigits = digits(rawCnpj);
   if (cnpjDigits.length !== 14) throw new Error(`CNPJ inválido no XLS de Liberações: ${rawCnpj}.`);

@@ -33,8 +33,8 @@ describe('sentinela financeiro do Atendimento FNDE', () => {
               installment: '2ª Parcela',
               programmedCents: 10000,
               paymentInformedCents: 10000,
-              paymentInformedDate: '2026-09-17',
-              paymentOrderDate: null,
+              paymentInformedDate: '2026-09-18',
+              paymentOrderDate: '2026-09-17',
             }],
           }],
         },
@@ -70,4 +70,13 @@ describe('sentinela financeiro do Atendimento FNDE', () => {
       reason: 'NEW_OR_CHANGED_PAYMENT_ORDER',
     })]);
   });
+});
+
+it('não confunde liberação com ordem ou pagamento SIGEF, e exige identidade e centavos',()=>{
+ const {paymentOrderDate: _order,...base}=observation;
+ const release={...base,releaseDate:'2026-09-16',sourceInstallment:'1',sourcePaymentStatus:'Pago'};
+ const snapshot={schools:{'33069247':{school:{cnpj:observation.uexCnpj},programs:[{name:'PDDE Básico',programCode:'02',installments:[{installment:'2ª Parcela',paymentInformedCents:10000,paymentInformedDate:'2026-09-16',paymentOrderDate:'2026-09-16',breakdown:{paidCusteioCents:4000,paidCapitalCents:6000}}]}]}}};
+ expect(compareAttendanceWithSnapshot([release],schools,snapshot)).toHaveLength(1);
+ const fact=snapshot.schools['33069247'].programs[0].installments[0];
+ expect(compareAttendanceWithSnapshot([release],schools,{schools:{'33069247':{...snapshot.schools['33069247'],programs:[{name:'PDDE Básico',programCode:'02',installments:[{...fact,releaseDate:'2026-09-16'}]}]}}})).toEqual([]);
 });
