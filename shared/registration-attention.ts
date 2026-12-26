@@ -15,10 +15,13 @@ export function classifyRegistration(registration: Registration | null | undefin
   let explicitNegative = false;
   let routine = false;
   for (const clause of clauses) {
-    const negated = /\b(?:NAO (?:HA|EXISTE[M]?|FOI IDENTIFICAD[OA]|FORAM IDENTIFICAD[OA]S)|SEM|NENHUM[AO]?)\s+(?:QUALQUER\s+)?PENDENCIA[S]?\b/.test(clause)
-      || /\bNAO (?:ESTA[M]?|SE ENCONTRA[M]?) DESATUALIZAD[OA]S?\b/.test(clause);
-    if (negated) explicitNegative = true;
-    else if (/\b(?:PENDENCIA[S]?|DESATUALIZAD[OA]S?)\b/.test(clause)) return 'REPORTED_ISSUE';
+    // Remove just the explicit negative occurrences; another issue in the
+    // same clause (including a conjunction without punctuation) stays visible.
+    const positiveRemainder = clause.replace(
+      /\b(?:NAO (?:HA|EXISTE[M]?|FOI IDENTIFICAD[OA]|FORAM IDENTIFICAD[OA]S)|SEM|NENHUM[AO]?)\s+(?:QUALQUER\s+)?PENDENCIA[S]?\b|\bNAO (?:ESTA[M]?|SE ENCONTRA[M]?) DESATUALIZAD[OA]S?\b/g,
+      () => { explicitNegative = true; return ' '; },
+    );
+    if (/\b(?:PENDENCIA[S]?|DESATUALIZAD[OA]S?)\b/.test(positiveRemainder)) return 'REPORTED_ISSUE';
     if (/\b(?:VERIFIQUEM|VERIFICAR|CONFERIR|CONFIRMEM|ATUALIZACAO)\b/.test(clause)) routine = true;
   }
   if (routine) return 'ROUTINE_REVIEW';

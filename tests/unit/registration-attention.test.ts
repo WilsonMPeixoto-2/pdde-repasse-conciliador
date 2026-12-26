@@ -13,6 +13,10 @@ describe('classificação cadastral compartilhada', () => {
     ['VIGENTE','Não há pendência quanto ao mandato. Porém, há pendência no cadastro.'],
     ['VIGENTE','Cadastro desatualizado.'],
     ['VIGENTE','Há pendência de cadastro, sem pendência de mandato.'],
+    ['VIGENTE','Há pendência de cadastro e sem pendência de mandato.'],
+    ['VIGENTE','Sem pendência de mandato e há pendência de cadastro.'],
+    ['VIGENTE','Cadastro desatualizado e mandato não está desatualizado.'],
+    ['VIGENTE','Cadastro não está desatualizado e há pendência de mandato.'],
   ])('preserva uma ocorrência real: %s / %s', (mandateStatus,registrationNote) => {
     expect(registrationNeedsAttention({mandateStatus,registrationNote})).toBe(true);
   });
@@ -20,5 +24,6 @@ describe('classificação cadastral compartilhada', () => {
     expect(classifyRegistration(null)).toBe('UNKNOWN');
     expect(classifyRegistration({mandateStatus:'Indeterminado',registrationNote:'Consultar FNDE'})).toBe('UNKNOWN');
     expect(classifyRegistration({mandateStatus:'VIGENTE',registrationNote:'Sem pendências.'})).toBe('NO_REPORTED_ISSUE');
+    expect(classifyRegistration({mandateStatus:'VIGENTE',registrationNote:'Sem pendência cadastral e sem pendência de mandato.'})).toBe('NO_REPORTED_ISSUE');
   });
 });
