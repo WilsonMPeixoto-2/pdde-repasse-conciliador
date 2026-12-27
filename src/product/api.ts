@@ -1,3 +1,4 @@
+import { projectRegistrationAlerts } from './registration-projection';
 import { gunzipSync, strFromU8 } from 'fflate';
 import { z } from 'zod';
 import { humanPortfolioSchema, humanSchoolSchema, type HumanPortfolio, type HumanSchool } from './types';
@@ -98,7 +99,8 @@ async function loadPublishedSnapshot(signal?: AbortSignal): Promise<PublishedSna
 
       const compressed = decodeBase64(responses.join(''));
       const json = strFromU8(gunzipSync(compressed));
-      return publishedSnapshotSchema.parse(JSON.parse(json));
+      const published = publishedSnapshotSchema.parse(JSON.parse(json));
+      return {...published,portfolio:projectRegistrationAlerts(published.portfolio,published.schools)};
     })().catch((error) => {
       publishedSnapshotPromise = null;
       throw error;

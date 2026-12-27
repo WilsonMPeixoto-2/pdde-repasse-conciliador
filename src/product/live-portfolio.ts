@@ -1,3 +1,4 @@
+import { registrationNeedsAttention as classifyRegistrationIssue } from '../../shared/registration-attention';
 import {
   runLiveSchoolQuery,
   type LiveSchoolQueryResult,
@@ -59,12 +60,7 @@ function normalizedStatus(value: string | null | undefined): string {
 }
 
 function registrationNeedsAttention(school: HumanSchool): boolean {
-  const status = normalizedStatus(school.registration?.mandateStatus);
-  const note = normalizedStatus(school.registration?.registrationNote);
-  return status.includes('VENCID')
-    || status.includes('VENCER')
-    || note.includes('PENDENCIA')
-    || note.includes('DESATUALIZ');
+  return classifyRegistrationIssue(school.registration);
 }
 
 function openingNeedsAttention(status: string): boolean {

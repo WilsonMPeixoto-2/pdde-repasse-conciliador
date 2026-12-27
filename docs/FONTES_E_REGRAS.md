@@ -303,3 +303,10 @@ Para o retrato integral da carteira:
 `coleta -> COMPLETE 163/163 -> artefato da mesma execução -> snapshot validado -> main -> Vercel -> manifesto público`.
 
 Essa regra foi materializada nos PRs #55/#56 e comprovada pela run #216.
+### Verificação 26/12/2026 — novos portais e cobertura
+- PDDEInfo 09.12.2026#cbef47: exportação municipal paga sem filtro de programa, 5.241 linhas (Rio de Janeiro), 538 liberações das 163 UEs (PDDE / Qualidade / Equidade); 0 diferenças contra o artefato 17894480193. O campo Data de Liberação é distinto de ordem e crédito.
+- Abertura de Conta: o teste público com INEP 33069247 retornou HTTP 200 e erro Oracle ORA-00904 no conteúdo. Indisponível é diferente de consulta vazia. Não contornar restrições nem deduzir conta inexistente.
+- Antonieta de Barros: tabela de repasses agrega dados municipais/mensais; dado sem INEP/CNPJ/OB não é evidência por UEx. Produtos 24/59/66/70 exigem verificação de exercício real, cobertura e artefato (hash). SiGPC Ágil tem escopo EEx/EM nesta implantação; UEx mantém BB Gestão Ágil, conforme Res. 20/2026. O painel público não demonstrou cobertura municipal UEx. Não confundir eventual saldo de uma entidade estadual com saldo escolar.
+- Res. CD/FNDE 20/2026 substitui a 8/2026 e inclui PDDE Autismo. Registrar identificadores oficiais quando demonstrados, sem reclassificação retroativa. Ver [issue #98](https://github.com/WilsonMPeixoto-2/pdde-repasse-conciliador/issues/98).
+- Catálogo 2027: consulta pública aos programas 02, 0A e 0B em 26/12/2026 retornou HTTP200 e lista vazia nos três, enquanto 2026 retorna listas de destinações. A sonda semanal registra essa mudança por exercício, sem converter lista vazia em ausência de direito/repasse. Não há evidência para ativar um fluxo financeiro de 2027 agora.
+- `backend/source-contracts/official-sources.json`: catálogo de fontes, papel, escopo e modalidade de consulta. `scripts/probe-official-source-catalog.ts` registra HTTP, intervalo, hash de resposta (não do arquivo de dados), tamanho, metadado de artefato e catálogos de destinação. Nenhuma sonda pode promover dados financeiros; os adaptadores produtivos mantêm seus próprios gates.

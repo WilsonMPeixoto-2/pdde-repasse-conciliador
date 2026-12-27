@@ -1,3 +1,4 @@
+import { registrationNeedsAttention } from '../../shared/registration-attention';
 import ExcelJS from 'exceljs';
 import type {
   HumanFinancialPortfolioView,
@@ -161,13 +162,7 @@ function buildFollowUp(
       school.registration?.mandateStatus,
       school.registration?.registrationNote,
     ].filter(Boolean).join(' · ');
-    const normalizedRegistration = registrationText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-    if (
-      normalizedRegistration.includes('VENCID')
-      || normalizedRegistration.includes('VENCER')
-      || normalizedRegistration.includes('PENDENCIA')
-      || normalizedRegistration.includes('DESATUALIZ')
-    ) {
+    if (registrationNeedsAttention(school.registration)) {
       add(school, 'Cadastro ou mandato', 'UEx', registrationText || 'Cadastro/mandato requer acompanhamento.', 'PDDEInfo · Cadastro');
     }
 

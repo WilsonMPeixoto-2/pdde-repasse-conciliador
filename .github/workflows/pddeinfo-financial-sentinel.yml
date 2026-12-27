@@ -59,19 +59,10 @@ jobs:
           echo "source_changed=$source_changed" >> "$GITHUB_OUTPUT"
           if [ "$delta_count" -gt 0 ]; then
             echo "delta=true" >> "$GITHUB_OUTPUT"
-            echo "::warning::O Atendimento FNDE contém $delta_count fato(s) financeiro(s) ainda ausente(s) do snapshot publicado."
+            echo "::warning::O Atendimento FNDE contém $delta_count diferença(s) em relação aos fatos explicitamente publicados; nenhuma ausência será apagada pelo sentinela."
           else
             echo "delta=false" >> "$GITHUB_OUTPUT"
           fi
-
-      - name: Preservar diagnóstico do sentinela
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: pddeinfo-financial-sentinel-${{ github.run_id }}
-          path: artifacts/pddeinfo-attendance-sentinel.json
-          if-no-files-found: warn
-          retention-days: 14
 
       - name: Disparar coleta integral quando houver novidade ou mudança da fonte
         if: steps.sentinel.outputs.delta == 'true' || steps.sentinel.outputs.source_changed == 'true'
@@ -88,9 +79,41 @@ jobs:
               --json status \
               --jq '[.[] | select(.status == "in_progress" or .status == "queued" or .status == "requested" or .status == "waiting" or .status == "pending")] | length'
           )"
+          fingerprint="$(jq -er '.changeFingerprint' artifacts/pddeinfo-attendance-sentinel.json)"
+          # A successful Full triggered for the same observed differences/version should not
+          # repeat hourly. A failed Full or a different observation remains eligible.
+          previous="$(gh run list --workflow pddeinfo-financial-sentinel.yml --branch main --status success --limit 5 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -n "$previous" ]; then
+            mkdir -p /tmp/pdde-sentinel-previous
+            if gh run download "$previous" -n "pddeinfo-financial-sentinel-$previous" -D /tmp/pdde-sentinel-previous; then
+              checkpoint=/tmp/pdde-sentinel-previous/pddeinfo-dispatch-checkpoint.json
+              if [ -f "$checkpoint" ] && [ "$(jq -r '.fingerprint // empty' "$checkpoint")" = "$fingerprint" ]; then
+                dispatched_at="$(jq -er '.dispatchedAt' "$checkpoint")"
+                verified="$(gh run list --workflow sigef-full-163-validation.yml --branch main --limit 20 --json conclusion,createdAt --jq '[.[] | select(.createdAt >= "'"$dispatched_at"'")] | .[0].conclusion // empty')"
+                if [ "$verified" = success ] || [ "$active" -gt 0 ]; then
+                  cp "$checkpoint" artifacts/pddeinfo-dispatch-checkpoint.json
+                  echo "A mesma mudança já tem coleta integral ativa ou bem-sucedida; o Full diário permanece ativo."
+                  exit 0
+                fi
+              fi
+            fi
+          fi
           if [ "$active" -gt 0 ]; then
-            echo "Já existe coleta integral ativa; o delta será absorvido por ela."
+            echo "Já existe coleta integral ativa; o delta será reavaliado após ela."
             exit 0
           fi
+          dispatched_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           gh workflow run sigef-full-163-validation.yml --ref main
+          jq -n --arg fingerprint "$fingerprint" --arg dispatchedAt "$dispatched_at" '{fingerprint:$fingerprint,dispatchedAt:$dispatchedAt}' > artifacts/pddeinfo-dispatch-checkpoint.json
           echo "Nova coleta integral disparada por mudança detectada no Atendimento FNDE."
+
+      - name: Preservar diagnóstico do sentinela
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pddeinfo-financial-sentinel-${{ github.run_id }}
+          path: |
+            artifacts/pddeinfo-attendance-sentinel.json
+            artifacts/pddeinfo-dispatch-checkpoint.json
+          if-no-files-found: warn
+          retention-days: 14

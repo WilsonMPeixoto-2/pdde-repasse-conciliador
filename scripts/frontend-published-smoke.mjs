@@ -126,6 +126,28 @@ async function assertSchoolAnchor(page, expectedHash, expectedHeading) {
   await assertNoHorizontalOverflow(page);
 }
 
+// Chrome cannot encode arbitrarily tall full-page images. Keep semantic and
+// overflow assertions on the entire real page, but capture bounded visual
+// samples when the published dataset renders a table beyond the image limit.
+async function captureScreenshot(page, filename) {
+  const size = await page.evaluate(() => ({
+    width: document.documentElement.scrollWidth,
+    height: document.documentElement.scrollHeight,
+    dpr: window.devicePixelRatio,
+  }));
+  const filenameUrl = new URL(filename, output).pathname;
+  if (Math.max(size.width, size.height) * size.dpr <= 12000) {
+    await page.screenshot({ path: filenameUrl, fullPage: true });
+    return;
+  }
+  console.log(JSON.stringify({ screenshot: filename, strategy: 'VIEWPORT_TOP_AND_BOTTOM', ...size }));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: filenameUrl, fullPage: false });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.screenshot({ path: filenameUrl.replace(/\.png$/, '-bottom.png'), fullPage: false });
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 async function smoke(viewport, suffix) {
   const context = await browser.newContext({ viewport });
   const page = await context.newPage();
@@ -141,7 +163,7 @@ async function smoke(viewport, suffix) {
   await page.getByRole('heading', { name: '2026 em números' }).waitFor();
   await assertPrimaryMetricsFit(page);
   await assertFormattedSmeSearch(page);
-  await page.screenshot({ path: new URL(`home-${suffix}.png`, output).pathname, fullPage: true });
+  await captureScreenshot(page, `home-${suffix}.png`);
 
   await page.goto(`${base}/unidades`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Unidades da 4ª CRE' }).waitFor();
@@ -149,7 +171,7 @@ async function smoke(viewport, suffix) {
   await assertCoreNavigation(page);
   await assertNoPasswordUi(page);
   await assertNoHorizontalOverflow(page);
-  await page.screenshot({ path: new URL(`unidades-${suffix}.png`, output).pathname, fullPage: true });
+  await captureScreenshot(page, `unidades-${suffix}.png`);
 
   const pages = [
     ['/repasses', 'Repasses', 'repasses'],
@@ -169,7 +191,7 @@ async function smoke(viewport, suffix) {
     await assertCoreNavigation(page);
     await assertNoPasswordUi(page);
     await assertNoHorizontalOverflow(page);
-    await page.screenshot({ path: new URL(`${screenshot}-${suffix}.png`, output).pathname, fullPage: true });
+    await captureScreenshot(page, `${screenshot}-${suffix}.png`);
   }
 
   await page.goto(`${base}/repasses`, { waitUntil: 'networkidle' });
