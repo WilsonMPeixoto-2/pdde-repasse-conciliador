@@ -1,6 +1,7 @@
 import { registrationNeedsAttention as classifyRegistrationIssue } from '../../../shared/registration-attention';
 import { useEffect, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
+import { CguEvidencePanel, useCguEvidence } from '../components/CguEvidencePanel';
 import { BalanceComposition } from '../components/BalanceComposition';
 import { Disclosure } from '../components/Disclosure';
 import { MovementLedger } from '../components/MovementLedger';
@@ -51,7 +52,8 @@ function coverageStatusLabel(status: HumanSchool['sourceCoverage'][number]['stat
   return 'Fonte indisponível';
 }
 
-export function SchoolContent({ school }: { school: HumanSchool }) {
+export function SchoolContent({ school, showCgu=false }: { school: HumanSchool; showCgu?:boolean }) {
+  const cgu=useCguEvidence(showCgu);
   const [infoOpen, setInfoOpen] = useState(false);
   const { hash } = useLocation();
   const firstMovementAccountIndex = school.accounts.findIndex((account) => account.movements.length > 0);
@@ -252,6 +254,8 @@ export function SchoolContent({ school }: { school: HumanSchool }) {
             </div>
           </section>
 
+          {cgu?<CguEvidencePanel report={cgu} ineps={[school.school.inep]} schoolName={school.school.name}/>:null}
+
           {hasAccounting ? (
             <section id="prestacao-contas" tabIndex={-1} className="section school-section-target" aria-labelledby="accounting-title">
               <div className="section-heading"><div><div className="eyebrow">Prestação de contas</div><h2 id="accounting-title">Situação informada</h2></div></div>
@@ -289,5 +293,5 @@ export function SchoolPage() {
 
   if (state.status === 'loading') return <main className="page loading"><p>Carregando o prontuário financeiro…</p></main>;
   if (state.status === 'error') return <main className="page error-state"><div><strong>Não foi possível abrir esta unidade.</strong><span>{state.error}</span></div></main>;
-  return <SchoolContent school={state.data} />;
+  return <SchoolContent school={state.data} showCgu={portfolio.status==='ready'&&portfolio.source==='published'}/>;
 }
