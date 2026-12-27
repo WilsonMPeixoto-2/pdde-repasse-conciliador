@@ -69,7 +69,7 @@
     "exceljs": "^4.4.0",
     "fflate": "^0.8.4",
     "inngest": "^4.28.1",
-    "motion": "^14.14.0",
+    "motion": "^15.0.3",
     "p-queue": "10.0.0",
     "parse5": "8.1.1",
     "parse5-htmlparser2-tree-adapter": "8.0.2",
