@@ -1,11 +1,53 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
-    { "source": "/unidades", "destination": "/index.html" },
-    { "source": "/unidades/:path*", "destination": "/index.html" },
-    { "source": "/repasses", "destination": "/index.html" },
-    { "source": "/pdde-basico", "destination": "/index.html" },
-    { "source": "/saldos", "destination": "/index.html" },
-    { "source": "/indicadores/:path*", "destination": "/index.html" }
+    {
+      "source": "/unidades",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/unidades/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/repasses",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pdde-basico",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/saldos",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/indicadores/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/evolucao",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/movimentacoes",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/cadastro",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pendencias",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/prestacao-contas",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/cobertura",
+      "destination": "/index.html"
+    }
   ]
 }
