@@ -180,6 +180,15 @@
       "promotable": false,
       "fiscalYear": 2027,
       "dataProductId": "PDDEINFO_DISCOVERY_2027"
+    },
+    {
+      "id": "cgu-public-documents",
+      "sourceId": "CGU_PUBLIC_DOCUMENTS",
+      "role": "CANDIDATE",
+      "scope": "Catálogo diário de pagamentos e favorecidos finais; sonda de página não prova documento; verificação própria por snapshot",
+      "url": "https://portaldatransparencia.gov.br/download-de-dados/despesas",
+      "probe": "PAGE",
+      "promotable": false
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { projectRegistrationAlerts } from './registration-projection';
 import { gunzipSync, strFromU8 } from 'fflate';
 import { z } from 'zod';
+import { validateCguReport, type CguReport } from './cgu-verification';
 import { humanPortfolioSchema, humanSchoolSchema, type HumanPortfolio, type HumanSchool } from './types';
 
 const publishedSnapshotManifestSchema = z.object({
@@ -23,6 +24,8 @@ const liveSchoolQueryResultSchema = z.object({
 export type LiveSchoolQueryResult = z.infer<typeof liveSchoolQueryResultSchema>;
 type PublishedSnapshot = z.infer<typeof publishedSnapshotSchema>;
 let publishedSnapshotPromise: Promise<PublishedSnapshot> | null = null;
+let publishedSnapshotDigestPromise: Promise<string | null> | null = null;
+let publishedCguPromise: Promise<CguReport | null> | null = null;
 
 const temporarySessionStartSchema = z.object({
   sessionId: z.string().min(1),
@@ -98,11 +101,17 @@ async function loadPublishedSnapshot(signal?: AbortSignal): Promise<PublishedSna
       }));
 
       const compressed = decodeBase64(responses.join(''));
-      const json = strFromU8(gunzipSync(compressed));
+      const raw = gunzipSync(compressed);
+      publishedSnapshotDigestPromise = typeof globalThis.crypto?.subtle?.digest==='function'
+        ? globalThis.crypto.subtle.digest('SHA-256',Uint8Array.from(raw).buffer)
+            .then(buffer=>Array.from(new Uint8Array(buffer),b=>b.toString(16).padStart(2,'0')).join('')).catch(()=>null)
+        : Promise.resolve(null);
+      const json = strFromU8(raw);
       const published = publishedSnapshotSchema.parse(JSON.parse(json));
       return {...published,portfolio:projectRegistrationAlerts(published.portfolio,published.schools)};
     })().catch((error) => {
       publishedSnapshotPromise = null;
+      publishedSnapshotDigestPromise = null;
       throw error;
     });
   }
@@ -151,6 +160,19 @@ export async function loadHumanSchool(inep: string, signal?: AbortSignal): Promi
   const school = (await loadPublishedSnapshot(signal)).schools[inep];
   if (!school) throw new Error('A unidade não foi localizada no retrato financeiro publicado.');
   return school;
+}
+
+// A failed/stale supplemental report must not affect the financial snapshot or live mode.
+export async function loadPublishedCguVerification(): Promise<CguReport | null> {
+  if(!publishedCguPromise) {
+    publishedCguPromise=(async()=>{
+      const snapshot=await loadPublishedSnapshot();
+      const digest=await publishedSnapshotDigestPromise;
+      const report=await request('/data/pdde-2026-cgu-verification.json');
+      return validateCguReport(report,snapshot.source,snapshot.publishedAt,digest,snapshot.schools);
+    })().catch(()=>{publishedCguPromise=null;return null;});
+  }
+  return publishedCguPromise;
 }
 
 export async function runLiveSchoolQuery(

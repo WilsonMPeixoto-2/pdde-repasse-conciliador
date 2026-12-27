@@ -9,6 +9,7 @@ export interface InstitutionalSourceCatalogItem {
     | 'SIGEF_EXTRATOS_PUBLICOS'
     | 'BB_GESTAO_AGIL'
     | 'PORTAL_TRANSPARENCIA'
+    | 'CGU_PUBLIC_DOCUMENTS'
     | 'SIGPC_PUBLICO'
     | 'FNDE_OLINDA_FINANCEIRO'
     | 'FNDE_DADOS_ABERTOS'
@@ -33,6 +34,7 @@ export interface InstitutionalDataProduct {
     | 'SIGEF_EXTRATOS_PUBLICOS_2026'
     | 'BB_GESTAO_AGIL_MOVIMENTACOES_2026'
     | 'PORTAL_TRANSPARENCIA_DOCUMENTOS_2026'
+    | 'CGU_PUBLIC_DOCUMENTS_2026'
     | 'SIGPC_PUBLICO_PRESTACAO_2026'
     | 'FNDE_OLINDA_FINANCEIRO_2026'
     | 'FNDE_DADOS_ABERTOS_CONTROLE_2026'
@@ -171,6 +173,12 @@ export const SOURCE_CATALOG: InstitutionalSourceCatalogItem[] = [
     ],
   },
   {
+    id: 'CGU_PUBLIC_DOCUMENTS', label: 'Portal da Transparência — documentos diários',
+    authority: 'Controladoria-Geral da União', access: 'PUBLIC', integrationState: 'ACTIVE',
+    purpose: 'Verificação documental complementar do snapshot: ordem, CNPJ do favorecido final, data e valor. Downloads públicos sem chave, com proveniência por lote; não comprova crédito ou saldo.',
+    capabilities: ['PAYMENT_DOCUMENTS','FINAL_CREDITOR_LIST','PAYMENT_ORDER_DATE','SIAFI_DOCUMENT_REFERENCE','FISCAL_YEAR_FILTER'],
+  },
+  {
     id: 'SIGPC_PUBLICO',
     label: 'SiGPC - Acesso Público',
     authority: 'FNDE',
@@ -292,6 +300,12 @@ export const DATA_PRODUCT_CATALOG: InstitutionalDataProduct[] = [
     fiscalYear: 2026,
     state: 'CREDENTIAL_REQUIRED',
     purpose: 'Validação independente por CNPJ da UEx de pagamentos/documentos SIAFI e recursos federais recebidos.',
+  },
+  {
+    id: 'CGU_PUBLIC_DOCUMENTS_2026',
+    label: 'Corroboração documental CGU — 2026',
+    sourceId: 'CGU_PUBLIC_DOCUMENTS', fiscalYear: 2026, state: 'ACTIVE',
+    purpose: 'Observações por CNPJ, ordem, data, valor e documento/lista, vinculadas ao snapshot publicado; falha ou atraso não altera fatos financeiros.',
   },
   {
     id: 'SIGPC_PUBLICO_PRESTACAO_2026',

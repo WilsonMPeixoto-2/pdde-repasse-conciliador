@@ -48,6 +48,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
 
+      - name: Validar verificação documental CGU
+        run: python -m unittest discover -s tests/python -v
+
       - name: Verificar tipos
         run: npm run typecheck
 

@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { usePortfolio } from '../PortfolioContext';
+import { CguEvidencePanel, useCguEvidence } from '../components/CguEvidencePanel';
 import { SchoolSearch } from '../components/SchoolSearch';
 import { schoolMatchesSearch } from '../derive';
 import { usePortfolioSchoolDetails } from '../usePortfolioSchoolDetails';
@@ -15,6 +17,8 @@ const LABELS: Record<Exclude<CoverageStatus, 'ALL'>, string> = {
 
 export function CoverageOverviewPage() {
   const details = usePortfolioSchoolDetails();
+  const portfolio=usePortfolio();
+  const cgu=useCguEvidence(portfolio.status==='ready'&&portfolio.source==='published');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<CoverageStatus>('ALL');
   const schools = details.status === 'ready' ? details.schools : [];
@@ -49,6 +53,7 @@ export function CoverageOverviewPage() {
           ))}
         </div>
       </section>
+      {cgu?<CguEvidencePanel report={cgu} ineps={selected.map(s=>s.school.inep)}/>:null}
       <section className="section" aria-labelledby="coverage-table-title">
         <div className="section-heading"><div><div className="eyebrow">Por escola e fonte</div><h2 id="coverage-table-title">Matriz de cobertura</h2></div><p>{counts.AVAILABLE} disponíveis · {counts.EMPTY} sem registro · {counts.PARTIAL} parciais · {counts.UNAVAILABLE} indisponíveis no recorte.</p></div>
         <div className="data-table-shell">

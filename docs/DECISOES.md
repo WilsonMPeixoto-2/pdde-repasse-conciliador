@@ -192,3 +192,6 @@ A recomendação rotineira de verificar atualização cadastral não é pendênc
 
 ## 2026-12-26 — Descoberta por exercício não equivale a ativação operacional
 **Decisão:** o catálogo de sondas referencia os IDs de fonte/produto canônicos; disponibilidade da sonda é diagnóstico, não promoção. A descoberta 2027 tem produto separado em PILOT_REQUIRED e não muda o contrato operacional 2026. Só iniciar coleta/promoção 2027 após prova real de identidade, cobertura e semântica, com publicação segregada por exercício.
+
+## 2026-12-26 — CGU como evidência documental complementar
+**Decisão:** o download público CGU será integrado sem chave como verificação por documento e favorecido final, com relatório separado vinculado ao snapshot, sem alterar sua regra de publicação ou deduzir crédito/saldo. Incompletude, ausência, conflito e indisponibilidade da CGU não invalidam ou sobrescrevem fatos do SIGEF/PDDEInfo. O estado de confirmação documental não é estado bancário.

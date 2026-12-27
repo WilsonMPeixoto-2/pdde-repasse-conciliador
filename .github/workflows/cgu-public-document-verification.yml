@@ -1,0 +1,77 @@
+name: CGU Public Documentary Verification
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/verify-cgu-public-payments.py'
+      - '.github/workflows/cgu-public-document-verification.yml'
+  workflow_run:
+    workflows: [Publicar snapshot financeiro validado]
+    types: [completed]
+  schedule:
+    - cron: "30 13 * * *"
+    - cron: "15 15 * * 6"
+  workflow_dispatch:
+    inputs:
+      refresh_all:
+        description: Revalidar todos os lotes mesmo se o documento já estiver confirmado
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+concurrency:
+  group: cgu-documentary-main
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - name: Verificar documentos publicados, sem chave ou escrita financeira
+        env:
+          REFRESH_ALL: ${{ github.event.schedule == '15 15 * * 6' || inputs.refresh_all == true }}
+        run: |
+          set -euo pipefail
+          flags=()
+          if [ "$REFRESH_ALL" = true ]; then flags+=(--refresh-all); fi
+          python scripts/verify-cgu-public-payments.py \
+            --previous public/data/pdde-2026-cgu-verification.json \
+            --output /tmp/cgu-documentary-verification.json "${flags[@]}"
+      - name: Preservar relatório documental
+        uses: actions/upload-artifact@v7
+        with:
+          name: cgu-documentary-verification-${{ github.run_id }}
+          path: /tmp/cgu-documentary-verification.json
+          retention-days: 30
+      - name: Publicar somente a evidência documental na versão de origem
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "::warning::main mudou durante a verificação; não publicar relatório potencialmente obsoleto. Próxima rodada verifica a versão atual."
+            exit 0
+          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          m=json.loads(Path('public/data/pdde-2026-snapshot.json').read_text())
+          r=json.loads(Path('/tmp/cgu-documentary-verification.json').read_text())
+          assert r['snapshot']['publishedAt']==m['publishedAt']
+          assert all(r['snapshot'][k]==v for k,v in m['source'].items())
+          assert r['sourceId']=='CGU_PUBLIC_DOCUMENTS' and r['fiscalYear']==2026
+          PY
+          cp /tmp/cgu-documentary-verification.json public/data/pdde-2026-cgu-verification.json
+          git add -- public/data/pdde-2026-cgu-verification.json
+          if git diff --cached --quiet; then
+            echo "Evidência documental inalterada."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "data: verificação documental CGU"
+          git push origin HEAD:main
