@@ -12,7 +12,10 @@ export interface InstitutionalSourceCatalogItem {
     | 'SIGPC_PUBLICO'
     | 'FNDE_OLINDA_FINANCEIRO'
     | 'FNDE_DADOS_ABERTOS'
-    | 'PDDE_MONITORING_PANELS';
+    | 'PDDE_MONITORING_PANELS'
+    | 'FNDE_ANTONIETA_REPASSES'
+    | 'FNDE_ANTONIETA_PRODUCTS'
+    | 'SIGPC_AGIL';
   label: string;
   authority: string;
   access: SourceAccess;
@@ -33,10 +36,14 @@ export interface InstitutionalDataProduct {
     | 'SIGPC_PUBLICO_PRESTACAO_2026'
     | 'FNDE_OLINDA_FINANCEIRO_2026'
     | 'FNDE_DADOS_ABERTOS_CONTROLE_2026'
-    | 'PDDE_MONITORING_PANELS_CONTROLE_2026';
+    | 'PDDE_MONITORING_PANELS_CONTROLE_2026'
+    | 'FNDE_ANTONIETA_CONTROLE_2026'
+    | 'FNDE_ANTONIETA_PRODUCTS_2026'
+    | 'SIGPC_AGIL_CONTROLE_2026'
+    | 'PDDEINFO_DISCOVERY_2027';
   label: string;
   sourceId: InstitutionalSourceCatalogItem['id'];
-  fiscalYear: 2026;
+  fiscalYear: 2026 | 2027;
   state: SourceIntegrationState;
   purpose: string;
 }
@@ -134,7 +141,7 @@ export const SOURCE_CATALOG: InstitutionalSourceCatalogItem[] = [
     authority: 'Banco do Brasil / FNDE',
     access: 'INSTITUTIONAL',
     integrationState: 'CREDENTIAL_REQUIRED',
-    purpose: 'Fonte institucional histórica para movimentações tempestivas. Em 31/08/2026 o FNDE iniciou a transição gradual para o SIGPC Ágil; as UEx ainda não integram a fase inicial, portanto esta capacidade permanece apenas mapeada e sem credencial configurada.',
+    purpose: 'Fonte institucional histórica para movimentações tempestivas. A Resolução CD/FNDE 20/2026 mantém as UEx no BB Gestão Ágil; SiGPC Ágil atende EEx/EM no escopo divulgado. Não há credencial nem integração de movimentações tempestivas configurada.',
     capabilities: [
       'BANK_TRANSACTIONS',
       'CNPJ_FILTER',
@@ -178,7 +185,7 @@ export const SOURCE_CATALOG: InstitutionalSourceCatalogItem[] = [
     authority: 'FNDE',
     access: 'PUBLIC',
     integrationState: 'ACCESS_BLOCKED',
-    purpose: 'API oficial cujo metadado expõe banco, agência, conta, valor/data de pagamento e os campos DT_REC_DISPONIVEL_CONTA e REC_DISPONIVEL_CONTA. Em 04/09/2026 a consulta aos dados retornava ORA-00942 no servidor do FNDE; por isso a fonte é monitorada, mas não participa de conclusões enquanto o órgão não restaurar a view.',
+    purpose: 'API oficial cujo metadado expõe banco, agência, conta, valor/data de pagamento e os campos DT_REC_DISPONIVEL_CONTA e REC_DISPONIVEL_CONTA. Em 26/12/2026 o metadado respondeu HTTP200, mas os dados retornaram HTTP500 ORA-04063 (view com erro); não participa de conclusões.',
     capabilities: [
       'CURRENT_ACCOUNT',
       'PAID_INFORMED',
@@ -205,6 +212,27 @@ export const SOURCE_CATALOG: InstitutionalSourceCatalogItem[] = [
     integrationState: 'PILOT_REQUIRED',
     purpose: 'Controle secundário de cadastro, atendimento, repasses previstos/realizados, execução e prestação. Depende de uma rota de exportação estável e auditável antes de integrar conclusões.',
     capabilities: ['PROGRAMMED_TRANSFERS', 'PAID_INFORMED', 'FINANCIAL_EXECUTION', 'ACCOUNTING_STATUS'],
+  },
+  {
+    id: 'FNDE_ANTONIETA_REPASSES',
+    label: 'Plataforma Antonieta de Barros — tabela de repasses',
+    authority: 'FNDE', access: 'PUBLIC', integrationState: 'PILOT_REQUIRED',
+    purpose: 'Controle agregado por município, programa e competência; não demonstra INEP, CNPJ UEx, ordem bancária ou crédito escolar.',
+    capabilities: ['MUNICIPAL_AGGREGATE_CONTROL'],
+  },
+  {
+    id: 'FNDE_ANTONIETA_PRODUCTS',
+    label: 'Plataforma Antonieta de Barros — produtos de dados',
+    authority: 'FNDE', access: 'PUBLIC', integrationState: 'PILOT_REQUIRED',
+    purpose: 'Produtos 24, 59, 66 e 70: sondagem de metadados e piloto de conteúdo separado. Produtos 66/70 validados anteriormente cobrem 2025, não 2026.',
+    capabilities: ['ARTIFACT_METADATA', 'HISTORICAL_DATA_CONTROL'],
+  },
+  {
+    id: 'SIGPC_AGIL',
+    label: 'SiGPC Ágil — escopo EEx/EM',
+    authority: 'FNDE', access: 'PUBLIC', integrationState: 'PILOT_REQUIRED',
+    purpose: 'Portal oficial e painel público; cobertura das UEx municipais da carteira não demonstrada. Não substitui BB Gestão Ágil para UEx.',
+    capabilities: ['EEX_EM_ACCOUNTING_CONTROL'],
   },
 ];
 
@@ -296,5 +324,29 @@ export const DATA_PRODUCT_CATALOG: InstitutionalDataProduct[] = [
     fiscalYear: 2026,
     state: 'PILOT_REQUIRED',
     purpose: 'Controle secundário dos principais indicadores após comprovação de exportação estável e granularidade por escola/UEx.',
+  },
+  {
+    id: 'FNDE_ANTONIETA_CONTROLE_2026',
+    label: 'Antonieta de Barros — controle municipal 2026',
+    sourceId: 'FNDE_ANTONIETA_REPASSES', fiscalYear: 2026, state: 'PILOT_REQUIRED',
+    purpose: 'Somente comparação de agregados; não identifica repasse nem saldo de UEx.',
+  },
+  {
+    id: 'FNDE_ANTONIETA_PRODUCTS_2026',
+    label: 'Antonieta de Barros — investigação de cobertura 2026',
+    sourceId: 'FNDE_ANTONIETA_PRODUCTS', fiscalYear: 2026, state: 'PILOT_REQUIRED',
+    purpose: 'Metadados não demonstram exercício ou cobertura do arquivo. Exige conteúdo e identidade reproduzíveis.',
+  },
+  {
+    id: 'SIGPC_AGIL_CONTROLE_2026',
+    label: 'SiGPC Ágil — controle de escopo 2026',
+    sourceId: 'SIGPC_AGIL', fiscalYear: 2026, state: 'PILOT_REQUIRED',
+    purpose: 'Não demonstra granularidade/cobertura das UEx municipais.',
+  },
+  {
+    id: 'PDDEINFO_DISCOVERY_2027',
+    label: 'PDDEInfo — descoberta segregada de 2027',
+    sourceId: 'PDDEINFO', fiscalYear: 2027, state: 'PILOT_REQUIRED',
+    purpose: 'Sondas de destinação e estrutura do Atendimento municipal; não ativa coleta, conciliação ou snapshot 2027.',
   },
 ];

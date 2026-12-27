@@ -80,5 +80,9 @@ describe('governança das novas fontes públicas', () => {
       expect(SOURCE_CATALOG.find((item) => item.id === id)?.integrationState).toBe('PILOT_REQUIRED');
     }
     expect(SOURCE_CATALOG.find((item) => item.id === 'FNDE_OLINDA_FINANCEIRO')?.integrationState).toBe('ACCESS_BLOCKED');
+    for(const id of ['FNDE_ANTONIETA_REPASSES','FNDE_ANTONIETA_PRODUCTS','SIGPC_AGIL'] as const) {
+      expect(SOURCE_CATALOG.find(s=>s.id===id)?.integrationState).toBe('PILOT_REQUIRED');
+    }
+    expect(DATA_PRODUCT_CATALOG.filter(p=>p.fiscalYear===2027)).toEqual([expect.objectContaining({id:'PDDEINFO_DISCOVERY_2027',state:'PILOT_REQUIRED'})]);
   });
 });

@@ -189,3 +189,6 @@ Planos, auditorias, baselines, handoffs e prompts datados são históricos. Ante
 ## 2026-12-26 — Sentinela de todos os programas e classificação cadastral
 O relatório pago municipal sem filtro de programa é o perímetro do sentinela. Só se compara contra baseline da carteira e exercício, com identidade INEP/CNPJ e tipos explícitos (liberação/ordem). Ausência de uma linha antes publicada é um alerta de revisão, não prova de cancelamento, estorno nem autorização para apagar evidências. Resposta parcial/ambígua produz diagnóstico inconclusivo. Evitar Full repetido por mudança idêntica já verificada em Full bem-sucedido; manter o Full diário.
 A recomendação rotineira de verificar atualização cadastral não é pendência. A regra única é compartilhada pelo relatório, carteira, planilha e UI; a apresentação de snapshots anteriores pode recalcular exclusivamente indicadores derivados, sem reescrever fatos financeiros ou artefatos.
+
+## 2026-12-26 — Descoberta por exercício não equivale a ativação operacional
+**Decisão:** o catálogo de sondas referencia os IDs de fonte/produto canônicos; disponibilidade da sonda é diagnóstico, não promoção. A descoberta 2027 tem produto separado em PILOT_REQUIRED e não muda o contrato operacional 2026. Só iniciar coleta/promoção 2027 após prova real de identidade, cobertura e semântica, com publicação segregada por exercício.

@@ -8,13 +8,33 @@
       "scope": "UEx: repasses, contas, saldos e cadastro",
       "url": "https://webservice.fnde.gov.br/pddeinfo/",
       "probe": "PAGE",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "PDDEINFO"
     },
     {
       "id": "sigef",
-      "role": "PRIMARY",
-      "scope": "Ordem, conta e extratos por UEx; crédito requer evidência bancária",
+      "role": "CANDIDATE",
+      "scope": "Rota pública de extratos gerais; acesso à página, não prova de extrato ou crédito",
       "url": "https://www.fnde.gov.br/sigefweb/index.php/extratos",
+      "probe": "PAGE",
+      "promotable": false,
+      "sourceId": "SIGEF_EXTRATOS_PUBLICOS"
+    },
+    {
+      "id": "sigef-conta",
+      "sourceId": "SIGEF_EXTRATO",
+      "role": "PRIMARY",
+      "scope": "Rota pública de contas/movimentações; alcance da página não prova crédito",
+      "url": "https://www.fnde.gov.br/sigefweb/pesquisa-conta",
+      "probe": "PAGE",
+      "promotable": false
+    },
+    {
+      "id": "sigef-liberacoes",
+      "sourceId": "SIGEF_LIBERACOES",
+      "role": "PRIMARY",
+      "scope": "Rota de liberações; alcance da página não prova ordem bancária",
+      "url": "https://www.fnde.gov.br/sigefweb/index.php/liberacoes",
       "probe": "PAGE",
       "promotable": false
     },
@@ -24,7 +44,8 @@
       "scope": "Município/programa/competência, sem identidade escolar comprovada",
       "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros/dados/tabela-de-repasses",
       "probe": "PAGE",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "FNDE_ANTONIETA_REPASSES"
     },
     {
       "id": "antonieta-24",
@@ -32,7 +53,8 @@
       "scope": "Execução financeira PDDE Básico; exercício real a validar",
       "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/24/artifact-metadata",
       "probe": "ARTIFACT_METADATA",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "FNDE_ANTONIETA_PRODUCTS"
     },
     {
       "id": "antonieta-59",
@@ -40,7 +62,8 @@
       "scope": "Prestação de contas SiGPC; exercício real a validar",
       "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/59/artifact-metadata",
       "probe": "ARTIFACT_METADATA",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "FNDE_ANTONIETA_PRODUCTS"
     },
     {
       "id": "antonieta-66",
@@ -48,7 +71,8 @@
       "scope": "Execução financeira UEx; último conteúdo validado era 2025",
       "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/66/artifact-metadata",
       "probe": "ARTIFACT_METADATA",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "FNDE_ANTONIETA_PRODUCTS"
     },
     {
       "id": "antonieta-70",
@@ -56,7 +80,8 @@
       "scope": "Saldos UEx; último conteúdo validado era 2025",
       "url": "https://www.fnde.gov.br/plataforma-antonieta-de-barros-api/products/data-products/70/artifact-metadata",
       "probe": "ARTIFACT_METADATA",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "FNDE_ANTONIETA_PRODUCTS"
     },
     {
       "id": "sigpc-agil",
@@ -64,7 +89,8 @@
       "scope": "EEx/EM; cobertura das UEx municipais não demonstrada",
       "url": "https://www.gov.br/fnde/pt-br/assuntos/sistemas/sigpc-agil/sigpc-agil",
       "probe": "PAGE",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "SIGPC_AGIL"
     },
     {
       "id": "pdde-equidade-norma-20-2026",
@@ -72,21 +98,24 @@
       "scope": "Vigência e ações; não comprova pagamento nem saldo",
       "url": "https://www.gov.br/fnde/pt-br/acesso-a-informacao/legislacao/resolucoes/2026/resolucao-cd-fnde-no-20-de10-de-dezembro-de-2026.pdf",
       "probe": "PAGE",
-      "promotable": false
+      "promotable": false,
+      "sourceId": null
     },
     {
       "id": "bb-gestao-agil",
       "role": "RESTRICTED",
       "scope": "UEx: movimentos e prestação de contas; integração depende de autorização oficial",
       "probe": "NONE",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "BB_GESTAO_AGIL"
     },
     {
       "id": "portal-transparencia",
       "role": "RESTRICTED",
       "scope": "Documentos por favorecido/OB; piloto depende de token oficial",
       "probe": "NONE",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "PORTAL_TRANSPARENCIA"
     },
     {
       "id": "pddeinfo-destinations-2027-02",
@@ -94,7 +123,10 @@
       "scope": "Catálogo 2027 programa 02; descoberta segregada, não representa repasse",
       "url": "https://webservice.fnde.gov.br/pddeinfo/pddeinfo/sae/get-destinacao/ano/2027/programa/02",
       "probe": "DESTINATION_CATALOG",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "PDDEINFO",
+      "fiscalYear": 2027,
+      "dataProductId": "PDDEINFO_DISCOVERY_2027"
     },
     {
       "id": "pddeinfo-destinations-2027-0A",
@@ -102,7 +134,10 @@
       "scope": "Catálogo 2027 programa 0A; descoberta segregada, não representa repasse",
       "url": "https://webservice.fnde.gov.br/pddeinfo/pddeinfo/sae/get-destinacao/ano/2027/programa/0A",
       "probe": "DESTINATION_CATALOG",
-      "promotable": false
+      "promotable": false,
+      "sourceId": "PDDEINFO",
+      "fiscalYear": 2027,
+      "dataProductId": "PDDEINFO_DISCOVERY_2027"
     },
     {
       "id": "pddeinfo-destinations-2027-0B",
@@ -110,7 +145,41 @@
       "scope": "Catálogo 2027 programa 0B; descoberta segregada, não representa repasse",
       "url": "https://webservice.fnde.gov.br/pddeinfo/pddeinfo/sae/get-destinacao/ano/2027/programa/0B",
       "probe": "DESTINATION_CATALOG",
+      "promotable": false,
+      "sourceId": "PDDEINFO",
+      "fiscalYear": 2027,
+      "dataProductId": "PDDEINFO_DISCOVERY_2027"
+    },
+    {
+      "id": "olinda-metadata",
+      "sourceId": "FNDE_OLINDA_FINANCEIRO",
+      "role": "CANDIDATE",
+      "scope": "Metadado expõe estrutura, não fatos financeiros",
+      "url": "https://www.fnde.gov.br/olinda-ide/servico/PDDE_Consulta_Escola_Financeiro/versao/v1/odata/$metadata",
+      "probe": "OLINDA_METADATA",
       "promotable": false
+    },
+    {
+      "id": "olinda-financial-2026",
+      "sourceId": "FNDE_OLINDA_FINANCEIRO",
+      "role": "CANDIDATE",
+      "scope": "Amostra estrutural de um registro; não comprova cobertura 2026",
+      "url": "https://www.fnde.gov.br/olinda-ide/servico/PDDE_Consulta_Escola_Financeiro/versao/v1/odata/Consulta_Escola_Financeiro?$top=1&$filter=ANO_EXERCICIO%20eq%20%272026%27&$format=json",
+      "probe": "OLINDA_DATA",
+      "promotable": false,
+      "fiscalYear": 2026,
+      "dataProductId": "FNDE_OLINDA_FINANCEIRO_2026"
+    },
+    {
+      "id": "pddeinfo-attendance-2027",
+      "sourceId": "PDDEINFO",
+      "role": "CANDIDATE",
+      "scope": "Atendimento pago municipal RJ 2027, amostra de estrutura; não promove valores nem cobertura",
+      "url": "https://webservice.fnde.gov.br/pddeinfo/situacaoatendimentoentidade/situacaoatendimentoentidade/excel?an_exercicio=2027&cnpj=&co_escola=&destinacao=&tpRelatorio=1&stpg=%271%27&programas=&sg_uf=RJ&esferaAdm=%272%27&co_municipio_fnde=330455",
+      "probe": "ATTENDANCE_STRUCTURE",
+      "promotable": false,
+      "fiscalYear": 2027,
+      "dataProductId": "PDDEINFO_DISCOVERY_2027"
     }
   ]
 }
