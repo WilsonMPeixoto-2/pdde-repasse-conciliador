@@ -124,3 +124,6 @@ PR #99 integrado em f6906f3; CI código, Chromium, Full163 (52021679685) e revis
 
 ### 26/12/2026 — integração documental CGU autorizada
 A autorização de Wilson às 22h25 foi para integrar e validar a nova fonte suplementar. Piloto e hashes no [issue #98](https://github.com/WilsonMPeixoto-2/pdde-repasse-conciliador/issues/98#issuecomment-8108546853). Relatório por snapshot e telas Cobertura/Prontuário; 537/538 no último snapshot (run 52028649488/art 17946155820), uma data ainda não publicada; não altera dados financeiros nem gates. O Full oficial liberou 538/538, mas a conciliação bancária permanece PARTIAL (368/370 extratos completos); não confundir a aprovação da cobertura oficial com conciliação integral. O handoff automático não ocorreu por token ausente; teste do consumidor 6/6 MATURE sem escrita.
+
+### Acesso direto às rotas publicadas
+Na validação real da integração CGU, a navegação por menu exibia o relatório (537/538), porém uma entrada direta em /cobertura retornava 404 da Vercel. O roteamento explícito estava desatualizado para seis rotas do BrowserRouter. Corrigida a configuração apenas dessas rotas, sem wildcard global, preservando APIs, assets e arquivos de dados. Teste automatizado confronta todas as rotas declaradas em App.tsx.

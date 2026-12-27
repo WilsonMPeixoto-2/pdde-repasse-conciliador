@@ -16,7 +16,16 @@ describe('roteamento SPA na Vercel', () => {
       { source: '/saldos', destination: '/index.html' },
       { source: '/indicadores/:path*', destination: '/index.html' },
     ]));
-    expect(rewrites.some((item) => item.source.includes('api'))).toBe(false);
+    // Every explicitly declared application route must also work as a
+    // direct browser entry or reload, not only via client-side links.
+    const app = readFileSync('src/product/App.tsx', 'utf8');
+    const paths = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map((m)=>m[1]).filter((path)=>path!=='/'&&path!=='*');
+    expect(paths.length).toBeGreaterThanOrEqual(12);
+    for(const path of paths) {
+      const source=path.replace(/:[^/]+/g,':path*');
+      expect(rewrites, 'Rota direta sem rewrite: '+path).toContainEqual({source,destination:'/index.html'});
+    }
+    expect(rewrites.some((item) => item.source.includes('api')||item.source.startsWith('/data')||item.source.startsWith('/assets'))).toBe(false);
     expect(rewrites.some((item) => item.source === '/(.*)')).toBe(false);
   });
 });
